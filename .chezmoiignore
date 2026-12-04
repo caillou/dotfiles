@@ -5,6 +5,7 @@
 # by chezmoi already, so only the rest needs a rule here.
 
 README.md
+CLAUDE.md
 lefthook.yml
 
 docs
