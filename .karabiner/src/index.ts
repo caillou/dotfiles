@@ -2,6 +2,7 @@ import {
   ifApp,
   ifVar,
   map,
+  mapDoubleTap,
   ModifierParam,
   rule,
   ToKeyParam,
@@ -63,6 +64,15 @@ writeToProfile('Default profile', [
     map('k', ['left_command', 'right_command'], 'shift').to('down_arrow', 'left_option'),
     map('up_arrow', 'command', 'shift').to('up_arrow', 'left_option'),
     map('down_arrow', 'command', 'shift').to('down_arrow', 'left_option'),
+  ]),
+  // macOS takes one dictation shortcut, and "press ⌥ twice" is not among its
+  // presets. A double ⌥ becomes a double ⌃, the shortcut the defaults script
+  // sets (symbolic hotkey 164), so both start dictation. A single ⌥ is sent lazily and still modifies the
+  // next key; any key in between cancels the double tap, so typing ⌥-chars in
+  // a row never triggers it. Each ⌥ counts on its own: left-then-right does not.
+  rule('⌥⌥ starts dictation').manipulators([
+    mapDoubleTap('left_option').to('left_control').to('left_control'),
+    mapDoubleTap('right_option').to('left_control').to('left_control'),
   ]),
   rule('Right ⌘ layer', ifRemoteDesktop.unless()).manipulators([
     navKeys({ right: '⌘' }, macTabs),

@@ -348,6 +348,10 @@ record. It is a hack: drop both once
 [homerow#226](https://github.com/nchudleigh/homerow/issues/226) are closed
 and the fixed release is installed, then record ⌘⇧Space in Homerow again.
 
+Either ⌥ pressed twice starts dictation, like ⌃ twice. Karabiner sends a
+double ⌃, the dictation shortcut the defaults script sets (symbolic hotkey
+164): change that hotkey and this rule has to follow.
+
 Homerow and Maccy start at login through launch agents chezmoi writes to
 `~/Library/LaunchAgents/ch.caillou.homerow.plist` and `ch.caillou.maccy.plist`,
 which run `open -g -a Homerow` and `open -g -a Maccy`. Each app's own "launch
