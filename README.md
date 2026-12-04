@@ -50,7 +50,9 @@ there and the next apply uses the new values; `chezmoi init` never asks again.
 Besides the prompts it needs your admin password, more than once. sudo's ticket
 expires during `brew bundle` and `asdf install`, and the display step reads
 preferences that belong to root on the first apply and after any change; a
-settled Mac does not prompt for it. `gh` opens a browser window to
+settled Mac does not prompt for it. When Xcode is installed but has not
+finished its first launch (after every Xcode update), the packages script runs
+that launch, which asks for the password in a dialog. `gh` opens a browser window to
 log in to GitHub, and macOS asks once for Automation consent when the wallpaper
 is set through System Events.
 
@@ -339,7 +341,28 @@ so a change is live without an apply.
 After a wake-from-sleep the daemons sometimes need a kick: the fish function
 `karabinerRestart` does it.
 
-One rule exists for Homerow: ⌘⇧Space becomes F20, because Homerow 1.5.x only
+What the rules do (Remote Desktop changes some of them, see below):
+
+| keys | result |
+|---|---|
+| Caps Lock | tapped: Esc; held: ⌃ |
+| ⇧ + Caps Lock | tapped: the real Caps Lock; held: ⇧⌃ |
+| right ⌘ + i / j / k / l | ↑ / ← / ↓ / →, other modifiers pass through |
+| right ⌘ + h | backspace |
+| right ⌘ + u / o | previous / next tab |
+| right ⌘ + V, right ⌥ + V | ⌃⌥V, Maccy's popup |
+| ⌥ twice, either side | dictation |
+| ⌘⇧Space | F20, Homerow's labels |
+| Finder: ⌘↑ / ⌘↓, both ⌘ + i / k | top / bottom of the list; ⇧ extends the selection |
+
+In Microsoft Remote Desktop and Jump Desktop, ⌘ and ⌃ swap places, so the
+Windows shortcuts sit where the Mac ones are. The right ⌘ layer and Caps Lock
+work as above but send Windows' keys (Ctrl+Tab for tabs). ⌘← / ⌘→ are Home /
+End, ⌘↑ / ⌘↓ are Ctrl+Home / Ctrl+End, and Caps + a / e are Home / End. ⌘q
+and ⌘⇧k stay with the client; their Windows versions are on Caps + q and
+Caps + ⇧ + k.
+
+The Homerow rule is a workaround: ⌘⇧Space becomes F20, because Homerow 1.5.x only
 reacts to every second press of a hotkey that contains Space
 ([homerow#212](https://github.com/nchudleigh/homerow/issues/212)). The
 defaults script sets Homerow's shortcut to F20, a key its recorder cannot
@@ -365,7 +388,7 @@ stays quit until the next login. Maccy is installed by hand on the managed Mac
 only and is not in `apps.yaml`; `.chezmoiignore` skips its agent while
 `/Applications/Maccy.app` is missing, so a Mac without Maccy gets nothing.
 
-Karabiner turns right ⌘ + V into ⌃⌥V, and `run_after_57-maccy.sh.tmpl` sets
+Karabiner turns right ⌘ + V and right ⌥ + V into ⌃⌥V, and `run_after_57-maccy.sh.tmpl` sets
 Maccy's popup shortcut to ⌃⌥V. It runs on every apply rather than in the
 defaults script, which re-runs only when its own text changes and would miss a
 Maccy installed later. It writes only when the value differs, and then
@@ -520,6 +543,9 @@ Every apply, while the app is installed:
   `~/.config/karabiner/karabiner.json` does not exist. Karabiner creates the
   file and its Default profile on first launch; the next apply builds the rules
   into it.
+
+Every apply:
+
 - **Turn dictation on once.** Press Control twice, accept the consent dialog,
   then let the language models for en_US, fr_CH and de_CH download in System
   Settings > Keyboard > Dictation.
@@ -570,6 +596,8 @@ off. After that it does not prompt.
 .chezmoi.toml.tmpl         prompts and machine facts, rendered to ~/.config/chezmoi/chezmoi.toml
 .chezmoidata/apps.yaml     casks and App Store apps: kind, name, app, group
 .chezmoidata/dock.yaml     the Dock allow-list, in order
+.chezmoidata/handlers.yaml the default app per file type, see File handlers
+.chezmoiremove             home-directory files a past commit wrote and later dropped
 .chezmoitemplates/Brewfile formulae, taps, fonts and Homerow
 .chezmoitemplates/facts.sh shared script preamble: environment, predicates, markers
 .chezmoiscripts/           everything the apply runs, see below
@@ -594,6 +622,7 @@ current list and adding a script means adding one file with a free number:
 |---|---|
 | `00` | the Homebrew installer, once, before any file is written |
 | `10` | packages |
+| `11` | the git pre-commit hook (lefthook) |
 | `2x` | shells: fish plugins, the login shell |
 | `3x` | GitHub and ssh |
 | `4x` | developer tools: asdf, the Claude Code CLI |
