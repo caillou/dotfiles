@@ -66,3 +66,10 @@ end
 
 # Where uv and other user-level installers put their binaries.
 set PATH $PATH ~/.local/bin
+
+# Docker Desktop writes this block, markers included, into every shell profile
+# that lacks it. With the markers here it should leave the file alone, so
+# chezmoi apply does not stop at it. Acts only where Docker is installed.
+# The following lines were added by Docker Desktop to add commands to your PATH.
+test -d ~/.docker/bin; and set PATH $PATH ~/.docker/bin
+# End of Docker Desktop section.

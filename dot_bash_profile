@@ -1,3 +1,10 @@
 # Read by bash login shells. bash is not a shell anyone works in here; it only
 # has to be able to run Docker's helpers.
 [ -f "$HOME/.docker/init-bash.sh" ] && source "$HOME/.docker/init-bash.sh"
+
+# Docker Desktop writes this block, markers included, into every shell profile
+# that lacks it. With the markers here it should leave the file alone, so
+# chezmoi apply does not stop at it. Acts only where Docker is installed.
+# The following lines were added by Docker Desktop to add commands to your PATH.
+[ -d "$HOME/.docker/bin" ] && export PATH="$PATH:$HOME/.docker/bin"
+# End of Docker Desktop section.
