@@ -444,6 +444,22 @@ just launched, and otherwise leaves the settings to the next apply. When
 macOS refuses a write into the container, the script says so in one line
 and exits cleanly, and the next apply tries again.
 
+Maccy's notifications are off: `run_after_58-notifications.sh.tmpl` clears
+"Allow notifications" for every bundle id in its `SILENCED` list, for now
+only Maccy. Since macOS 27 the switch lives in
+`~/Library/Group Containers/group.com.apple.usernoted/Library/Preferences/group.com.apple.usernoted.plist`,
+in the `apps` array, as bit 25 (33554432) of the app's `flags`; the old
+`com.apple.ncprefs` domain is stale. The script exports that domain, clears
+the bit with the system python, leaves every other bit and app alone,
+imports it back and restarts cfprefsd, usernoted and NotificationCenter,
+then reads it back and says so when macOS did not keep it. Before the
+first write it keeps the domain as it was in
+`~/.local/state/dotfiles/usernoted-before-notifications.plist`. An app has an
+entry only once it has asked to notify, so a missing entry is one line and
+the next apply tries again; it runs on every apply for that reason. A
+settled Mac is neither written nor restarted, and a read macOS refuses (no
+Full Disk Access) is one line and a clean exit.
+
 ## superwhisper
 
 [superwhisper](https://superwhisper.com) does the dictation; Apple's
@@ -727,7 +743,7 @@ current list and adding a script means adding one file with a free number:
 | `2x` | shells: fish plugins, the login shell |
 | `3x` | GitHub and ssh |
 | `4x` | developer tools: asdf, the Claude Code CLI |
-| `5x` | keyboard, superwhisper, the quarantine flag on apps from the portal, the login agents, Maccy's settings |
+| `5x` | keyboard, superwhisper, the quarantine flag on apps from the portal, the login agents, Maccy's settings, notifications turned off |
 | `6x` | macOS settings: defaults, Dock, Downloads view, iTerm2, display, file handlers |
 | `90` | the report, last |
 

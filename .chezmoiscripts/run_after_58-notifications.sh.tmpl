@@ -1,0 +1,130 @@
+#!/bin/sh
+# Notifications: turns "Allow notifications" off for the apps listed below.
+{{ template "facts.sh" . }}
+# Since macOS 27 the per-app switches live in usernoted's group container,
+# under the key `apps`: one dict per app that has ever asked to notify, with
+# its `bundle-id` and an integer `flags`. "Allow notifications" is bit 25 of
+# `flags`; every other bit is left as it is. The old com.apple.ncprefs domain
+# is stale and not read by anything.
+#
+# An app gets its entry the first time it asks to notify, so an app without
+# one is left to a later apply. This runs on every apply for that reason, and
+# because an app may ask long after it was installed. A settled Mac, where the
+# bit is already clear, is neither written nor restarted.
+#
+# The domain goes out through `defaults export`, through plistlib, and back in
+# through `defaults import`: editing the file behind cfprefsd's back loses the
+# change. usernoted and NotificationCenter keep the flags in memory, so they
+# and cfprefsd are restarted after the write. The first write keeps the domain
+# as it was in the state directory, restorable with
+# `defaults import <the path below> <that copy>`.
+#
+# macOS can refuse the read (the terminal lacks Full Disk Access), and nothing
+# here may end the apply: every failure is one line and a clean exit.
+
+# Bundle ids whose notifications stay off, space-separated.
+# The bundle id of an app: `osascript -e 'id of app "Maccy"'`.
+SILENCED="org.p0deje.Maccy"
+
+# The system python, not asdf's, as in the defaults script.
+PYTHON="${DOTFILES_PYTHON:-/usr/bin/python3}"
+DEFAULTS="${DOTFILES_DEFAULTS:-defaults}"
+KILLALL="${DOTFILES_KILLALL:-killall}"
+
+# usernoted's domain as an absolute path without .plist, the form `defaults`
+# takes for a file outside ~/Library/Preferences.
+DOMAIN="${DOTFILES_USERNOTED:-$HOME/Library/Group Containers/group.com.apple.usernoted/Library/Preferences/group.com.apple.usernoted}"
+BACKUP="$STATE/usernoted-before-notifications.plist"
+
+if [ ! -x "$PYTHON" ]; then
+  echo "notifications: no $PYTHON, skipping the notification switches"
+  exit 0
+fi
+
+if [ ! -f "$DOMAIN.plist" ]; then
+  echo "notifications: no usernoted preferences yet, so notifications stay on for $SILENCED; the next \`chezmoi apply\` turns them off"
+  exit 0
+fi
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+refused() {
+  echo "notifications: macOS refused to read or write usernoted's preferences, so notifications stay on for $SILENCED; give your terminal Full Disk Access, then run \`chezmoi apply\` again"
+  exit 0
+}
+
+# flags <in.plist> [out.plist] -> one line per listed app: "missing <id>",
+# "on <id>" or "off <id>". With out.plist, the domain with bit 25 cleared for
+# every app that has it on is written there, when there is one.
+flags() {
+  # shellcheck disable=SC2086 # SILENCED is a list
+  "$PYTHON" -I - "$1" "${2:-}" $SILENCED <<'PY'
+import plistlib
+import sys
+
+ALLOW = 1 << 25
+
+source, target, wanted = sys.argv[1], sys.argv[2], sys.argv[3:]
+with open(source, "rb") as handle:
+    domain = plistlib.load(handle)
+entries = {}
+for entry in domain.get("apps", []):
+    if isinstance(entry, dict) and "bundle-id" in entry:
+        entries.setdefault(entry["bundle-id"], []).append(entry)
+
+changed = False
+for bundle in wanted:
+    found = entries.get(bundle)
+    if not found:
+        print("missing", bundle)
+        continue
+    if any(int(entry.get("flags", 0)) & ALLOW for entry in found):
+        print("on", bundle)
+        for entry in found:
+            entry["flags"] = int(entry.get("flags", 0)) & ~ALLOW
+        changed = True
+    else:
+        print("off", bundle)
+
+if target and changed:
+    with open(target, "wb") as handle:
+        plistlib.dump(domain, handle, fmt=plistlib.FMT_BINARY)
+PY
+}
+
+if ! "$DEFAULTS" export "$DOMAIN" "$work/in.plist" 2>/dev/null ||
+  ! flags "$work/in.plist" "$work/out.plist" >"$work/before" 2>/dev/null; then
+  refused
+fi
+
+sed -n 's/^missing //p' "$work/before" | while read -r bundle; do
+  echo "notifications: $bundle has not asked to notify yet; the next \`chezmoi apply\` turns its notifications off"
+done
+
+if [ ! -f "$work/out.plist" ]; then
+  exit 0
+fi
+
+if [ ! -f "$BACKUP" ]; then
+  cp "$work/in.plist" "$BACKUP"
+fi
+if ! "$DEFAULTS" import "$DOMAIN" "$work/out.plist" 2>/dev/null; then
+  refused
+fi
+"$KILLALL" cfprefsd usernoted NotificationCenter >/dev/null 2>&1 || true
+
+# The read-back: a flag macOS put back is reported, not fought over.
+if "$DEFAULTS" export "$DOMAIN" "$work/after.plist" 2>/dev/null &&
+  flags "$work/after.plist" >"$work/after" 2>/dev/null; then
+  sed -n 's/^on //p' "$work/before" | while read -r bundle; do
+    if grep -qxF "on $bundle" "$work/after"; then
+      echo "notifications: macOS did not keep notifications off for $bundle; turn them off in System Settings > Notifications"
+    else
+      echo "notifications: turned off for $bundle"
+    fi
+  done
+else
+  echo "notifications: written, but usernoted's preferences could not be read back; check System Settings > Notifications"
+fi
+exit 0
