@@ -59,14 +59,15 @@ defaults write NSGlobalDomain NSAutomaticQuoteSubstitutionEnabled -bool false
 
 # --- Input sources ---------------------------------------------------------
 
-# One keyboard layout, ABC, plus the two entries macOS lists for itself (the
-# emoji palette and dictation); together that is the whole enabled list as read
-# off the reference Mac. Each element is an XML fragment: defaults write -array
-# parses every element as a plist, and these are dictionaries.
+# One keyboard layout, ABC, plus the emoji palette, which macOS lists for
+# itself. Apple dictation's input method (com.apple.inputmethod.ironwood) is
+# no longer listed: superwhisper does the dictation, and macOS adds that entry
+# by itself on a Mac where dictation is turned on. Each element is an XML
+# fragment: defaults write -array parses every element as a plist, and these
+# are dictionaries.
 ABC='<dict><key>InputSourceKind</key><string>Keyboard Layout</string><key>KeyboardLayout ID</key><integer>252</integer><key>KeyboardLayout Name</key><string>ABC</string></dict>'
 PALETTE='<dict><key>Bundle ID</key><string>com.apple.CharacterPaletteIM</string><key>InputSourceKind</key><string>Non Keyboard Input Method</string></dict>'
-DICTATION='<dict><key>Bundle ID</key><string>com.apple.inputmethod.ironwood</string><key>InputSourceKind</key><string>Non Keyboard Input Method</string></dict>'
-defaults write com.apple.HIToolbox AppleEnabledInputSources -array "$ABC" "$PALETTE" "$DICTATION"
+defaults write com.apple.HIToolbox AppleEnabledInputSources -array "$ABC" "$PALETTE"
 defaults write com.apple.HIToolbox AppleSelectedInputSources -array "$ABC"
 defaults write com.apple.HIToolbox AppleInputSourceHistory -array "$ABC"
 defaults write com.apple.HIToolbox AppleCurrentKeyboardLayoutInputSourceID -string com.apple.keylayout.ABC
@@ -302,14 +303,18 @@ fi
 
 # --- Dictation -------------------------------------------------------------
 
-defaults write com.apple.HIToolbox AppleDictationAutoEnable -int 1
-defaults write com.apple.assistant.support "Dictation Enabled" -bool true
-defaults write com.apple.speech.recognition.AppleSpeechRecognition.prefs \
-  DictationIMPreferredLanguageIdentifiers -array en_US fr_CH de_CH
-
-# The shortcut (press Control twice) is symbolic hotkey 164, whose second
-# parameter is 18446744073709289471. `defaults write` cannot express a value
-# that large, and editing the plist file behind cfprefsd's back loses the
+# superwhisper does the dictation (run_after_54-superwhisper), and Karabiner
+# turns ⌃⌃ into F19 for it, so Apple's own shortcut never sees ⌃⌃ anyway. It
+# is switched off here, and Apple dictation is no longer turned on: this
+# script used to write AppleDictationAutoEnable, "Dictation Enabled" and the
+# en_US / fr_CH / de_CH languages. Dictation itself is left as it is. With the
+# shortcut off first, a Mac where dictation is turned off later raises no
+# "Enable Dictation?" prompt from a stray ⌃⌃.
+#
+# The shortcut is symbolic hotkey 164. Its parameters stay the captured ones
+# for pressing Control twice, so re-enabling it in System Settings brings that
+# back. The second is 18446744073709289471, which `defaults write` cannot
+# express, and editing the plist file behind cfprefsd's back loses the
 # change, so the domain goes out through `defaults export`, through plistlib,
 # and back in through `defaults import`.
 if [ -x "$PYTHON" ]; then
@@ -322,7 +327,7 @@ import sys
 # value; it is 2**64 - 262145, which is why plistlib and a binary plist (the
 # format macOS stores it in) are needed to round-trip it.
 ENTRY = {
-    "enabled": True,
+    "enabled": False,
     "value": {"parameters": [262144, 18446744073709289471], "type": "modifier"},
 }
 
@@ -339,10 +344,10 @@ PY
   if defaults export com.apple.symbolichotkeys - >"$hotkeys/in.plist" &&
     "$PYTHON" "$hotkeys/edit.py" <"$hotkeys/in.plist" >"$hotkeys/out.plist" &&
     defaults import com.apple.symbolichotkeys - <"$hotkeys/out.plist"; then
-    echo "defaults: dictation shortcut set to pressing Control twice"
+    echo "defaults: Apple's dictation shortcut switched off, superwhisper dictates"
   else
-    echo "defaults: could not write the dictation shortcut; set it in"
-    echo "defaults: System Settings > Keyboard > Dictation > Shortcut."
+    echo "defaults: could not switch Apple's dictation shortcut off; set it to"
+    echo "defaults: Off in System Settings > Keyboard > Dictation > Shortcut."
   fi
   rm -rf "$hotkeys"
 else

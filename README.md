@@ -19,8 +19,8 @@ sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply \
 ```
 
 That installs chezmoi, clones this repo, and applies it: Homebrew and packages,
-fish, git and GitHub, asdf, the Claude Code CLI, Karabiner, macOS defaults,
-the Dock, iTerm2, the display settings, the file types that open in VS Code,
+fish, git and GitHub, asdf, the Claude Code CLI, Karabiner, superwhisper,
+macOS defaults, the Dock, iTerm2, the display settings, the file types that open in VS Code,
 and the checklist at the end.
 
 The flags are not decoration:
@@ -54,7 +54,10 @@ settled Mac does not prompt for it. When Xcode is installed but has not
 finished its first launch (after every Xcode update), the packages script runs
 that launch, which asks for the password in a dialog. `gh` opens a browser window to
 log in to GitHub, and macOS asks once for Automation consent when the wallpaper
-is set through System Events.
+is set through System Events. superwhisper asks for the Microphone and for
+Accessibility on its first launch, at the end of the apply that installs it.
+The quarantine flag is cleared before that launch, so Gatekeeper's
+"downloaded from the internet" dialog does not appear.
 
 The Safari settings (the Develop menu and the full URL in the address bar) need
 one thing macOS never prompts for: Full Disk Access for the terminal running
@@ -69,7 +72,9 @@ Access. It quits Safari first, which restores its tabs on the next launch.
 Two steps take almost all of the time and print almost nothing while they work:
 the Homebrew installer, which downloads the Command Line Tools when they are
 missing, and `brew bundle`. Budget the better part of an hour for the pair on a
-fresh Mac, more when the cask list is long. Neither is hung.
+fresh Mac, more when the cask list is long. Neither is hung. The superwhisper
+script adds a third: the Whisper model is a 1.6 GB download, announced
+before it starts, on the first apply only.
 
 Everything is safe to re-run, so an interrupted bootstrap resumes with
 `chezmoi apply`. Expect to run it twice anyway: Karabiner writes its config
@@ -191,10 +196,11 @@ back from the rendered copy.
 
 ## Adding a package
 
-Formulae, taps, fonts and Homerow live in `.chezmoitemplates/Brewfile`, in a
-core block and two blocks guarded by the `personal` and `embedded` flags. Fonts
-and Homerow are casks but belong in the Brewfile because they install on every
-Mac, a managed one included: no portal carries them.
+Formulae, taps, fonts, Homerow and superwhisper live in
+`.chezmoitemplates/Brewfile`, in a core block and two blocks guarded by the
+`personal` and `embedded` flags. Fonts, Homerow and superwhisper are casks but
+belong in the Brewfile because they install on every Mac, a managed one
+included: no portal carries them.
 
 Either order works:
 
@@ -351,7 +357,7 @@ What the rules do (Remote Desktop changes some of them, see below):
 | right ⌘ + h | backspace |
 | right ⌘ + u / o | previous / next tab |
 | right ⌘ + V, right ⌥ + V | ⌃⌥V, Maccy's popup |
-| ⌥ twice, either side | dictation |
+| ⌃ twice, ⌥ twice (either side), left ⌘ twice | F19, superwhisper's dictation |
 | ⌘⇧Space | F20, Homerow's labels |
 | Finder: ⌘↑ / ⌘↓, both ⌘ + i / k | top / bottom of the list; ⇧ extends the selection |
 
@@ -360,7 +366,8 @@ Windows shortcuts sit where the Mac ones are. The right ⌘ layer and Caps Lock
 work as above but send Windows' keys (Ctrl+Tab for tabs). ⌘← / ⌘→ are Home /
 End, ⌘↑ / ⌘↓ are Ctrl+Home / Ctrl+End, and Caps + a / e are Home / End. ⌘q
 and ⌘⇧k stay with the client; their Windows versions are on Caps + q and
-Caps + ⇧ + k.
+Caps + ⇧ + k. ⌃⌃ and left ⌘⌘ stay plain keys there, since the swap would
+turn each into the other; ⌥⌥ still sends F19.
 
 The Homerow rule is a workaround: ⌘⇧Space becomes F20, because Homerow 1.5.x only
 reacts to every second press of a hotkey that contains Space
@@ -371,13 +378,25 @@ record. It is a hack: drop both once
 [homerow#226](https://github.com/nchudleigh/homerow/issues/226) are closed
 and the fixed release is installed, then record ⌘⇧Space in Homerow again.
 
-Either ⌥ pressed twice starts dictation, like ⌃ twice. Karabiner sends a
-double ⌃, the dictation shortcut the defaults script sets (symbolic hotkey
-164): change that hotkey and this rule has to follow.
+A double ⌃, a double ⌥ (either side) and a double left ⌘ all send F19, a key
+no keyboard has, and superwhisper listens on F19 (see `## superwhisper`).
+Right ⌘ is left out because it is the layer key. Each key counts on its own,
+and any key in between cancels the double tap, so typing ⌥-characters in a
+row never triggers it. Apple's own ⌃⌃ dictation shortcut (symbolic hotkey
+164) is switched off by the defaults script.
 
-Homerow and Maccy start at login through launch agents chezmoi writes to
-`~/Library/LaunchAgents/ch.caillou.homerow.plist` and `ch.caillou.maccy.plist`,
-which run `open -g -a Homerow` and `open -g -a Maccy`. Each app's own "launch
+Which double tap gets used can be counted, on one Mac at a time. Each tap
+appends a line, the date and `control`, `option` or `command`, to
+`~/.local/state/dictation-taps/taps.log`, but only while that folder exists.
+Nothing in this repo creates it. Start counting with
+`mkdir -p ~/.local/state/dictation-taps`, stop with
+`rm -r ~/.local/state/dictation-taps`, and read the tally with
+`cut -d ' ' -f 2 ~/.local/state/dictation-taps/taps.log | sort | uniq -c`.
+
+Homerow, Maccy and superwhisper start at login through launch agents chezmoi
+writes to `~/Library/LaunchAgents/ch.caillou.homerow.plist`,
+`ch.caillou.maccy.plist` and `ch.caillou.superwhisper.plist`, which run
+`open -g -a` on the app. Each app's own "launch
 at login" switch is a login item the app registers from inside, so nothing
 outside the app can turn it on, and a fresh install would sit in
 `/Applications` until someone double-clicks it. The script
@@ -387,6 +406,8 @@ file; a loaded agent with an unchanged file is left alone, so an app you quit
 stays quit until the next login. Maccy is installed by hand on the managed Mac
 only and is not in `apps.yaml`; `.chezmoiignore` skips its agent while
 `/Applications/Maccy.app` is missing, so a Mac without Maccy gets nothing.
+superwhisper's agent waits for its bundle the same way, so it arrives with
+the apply after the one that installs the app.
 
 Karabiner turns right ⌘ + V and right ⌥ + V into ⌃⌥V, and `run_after_57-maccy.sh.tmpl` sets
 Maccy's popup shortcut to ⌃⌥V. It runs on every apply rather than in the
@@ -396,6 +417,59 @@ restarts a running Maccy, which reads its shortcut at launch. Maccy is
 sandboxed: the write reaches its container only once Maccy has run, so on a
 fresh install the script waits for the copy script 56
 just launched, and otherwise leaves the shortcut to the next apply.
+
+## superwhisper
+
+[superwhisper](https://superwhisper.com) does the dictation; Apple's
+dictation is no longer set up. Apple's version started unreliably, stopped
+halfway through a sentence, and misbehaved in web text fields. superwhisper
+runs on its free tier with a local model, Whisper Large v3 Turbo, so no
+audio leaves the Mac, and its "Voice to Text" mode has the language on
+auto, so English, French and German need no switch. A double ⌃, ⌥ or left ⌘
+sends F19 through Karabiner, and superwhisper toggles recording on F19.
+
+The cask is in the Brewfile's core block. `run_after_54-superwhisper.sh.tmpl`
+runs on every apply, and on a Mac where the app has never run it does
+everything before the first launch:
+
+- clears the quarantine flag, so Gatekeeper does not ask (the same rule as
+  the quarantine paragraph under `## Managed Macs`, but on every Mac);
+- downloads `ggml-large-v3-turbo.bin` (1.6 GB) from the pinned whisper.cpp
+  commit on Hugging Face into `~/Library/Application Support/superwhisper/`,
+  only when it is missing. It goes to a `.part` file that becomes the model
+  only once size and sha256 match, and an interrupted download resumes on the
+  next apply;
+- writes the `com.superduper.superwhisper` defaults: F19 for recording, push
+  to talk cleared (onboarding sets it to fn), the simple sound theme, keep
+  playing media, the "voice" mode active, and onboarding and the one-off
+  "Whisper models are now free" popup marked done;
+- merges the "voice" mode's keys into `~/superwhisper/modes/voice.json`:
+  local model, language auto, no language model, no prompt;
+- merges the word list into `~/superwhisper/settings/settings.json`;
+- opens the app when it is not running.
+
+The two JSON files are the app's own and it rewrites them, so they are not
+chezmoi targets, whose drift would stop every apply; jq merges the keys the
+script owns into whatever is there. superwhisper keeps its settings in
+memory and writes them back, so when something differs a running copy is
+quit before the write and opened again after it. A settled Mac sees no
+write, no restart and no prompt. The app's own "Launch on login" stays off;
+the agent starts it.
+
+To add vocabulary, edit `.chezmoidata/superwhisper.yaml`: a word under
+`vocabulary` is spelled as written, and a `replacements` entry turns what
+Whisper typed (`original`) into what should be typed (`with`). The merge is
+a union: words and replacements added in the app on one Mac stay there, and
+nothing is listed twice. A replacement matches on `original`, so changing
+its `with` in the file changes it on every Mac. `chezmoi apply` restarts a
+running superwhisper once to load the list.
+
+A fresh install settles in two applies: the first installs, downloads and
+launches; the login agent exists only once the app does, so it comes with the
+second, which also merges the word list again after the app's self-update
+rewrote it. Tried from scratch on the first Mac (app, data and preferences
+removed): no Gatekeeper dialog, no setup window, the downloaded model used as
+is. Microphone and Accessibility stay manual, see the checklist.
 
 ## Hammerspoon
 
@@ -453,8 +527,8 @@ stored in `~/.config/chezmoi/chezmoi.toml`. No script re-detects it, so
 correcting a wrong guess means editing `managed = true` or `managed = false`
 there and applying again.
 
-On a managed Mac the apply installs formulae, fonts and Homerow and nothing
-else. Casks and App Store apps are never appended to the Brewfile, so Homebrew
+On a managed Mac the apply installs formulae, fonts, Homerow and superwhisper
+and nothing else. Casks and App Store apps are never appended to the Brewfile, so Homebrew
 cannot fight the employer's software distribution. Instead the report at the end lists the
 apps from `.chezmoidata/apps.yaml`, in the groups this machine enabled, whose
 bundle is missing from `/Applications` right now. That list is computed live,
@@ -475,7 +549,8 @@ carries `com.apple.provenance`, runs from `/Applications` already, and SIP
 refuses to strip its flag even for root. A Homebrew cask ends up in that
 state too, since Cask writes a quarantine record of its own. A settled Mac
 is not prompted. The script runs on a managed Mac only, where the portal is
-an installer.
+an installer. superwhisper is the exception: it comes from Homebrew on every
+Mac, and script 54 clears its flag before its first launch.
 
 VS Code from the portal comes without the `code` command. The Homebrew cask
 links it into `/opt/homebrew/bin`; a Self Service install links nothing. So
@@ -539,16 +614,13 @@ Every apply, while the app is installed:
   Monitoring when a hotkey does not fire.
 - **Approve Homerow** in the same pane: Accessibility. It asks on its first
   launch; the labels need the permission.
+- **Approve superwhisper** in the same pane: Microphone and Accessibility. It
+  asks on its first launch, which script 54 starts; Accessibility is what
+  types the text into the app in front.
 - **Launch Karabiner-Elements once**, while
   `~/.config/karabiner/karabiner.json` does not exist. Karabiner creates the
   file and its Default profile on first launch; the next apply builds the rules
   into it.
-
-Every apply:
-
-- **Turn dictation on once.** Press Control twice, accept the consent dialog,
-  then let the language models for en_US, fr_CH and de_CH download in System
-  Settings > Keyboard > Dictation.
 
 Until the script that writes it records success in `~/.local/state/dotfiles/`:
 
@@ -597,8 +669,9 @@ off. After that it does not prompt.
 .chezmoidata/apps.yaml     casks and App Store apps: kind, name, app, group
 .chezmoidata/dock.yaml     the Dock allow-list, in order
 .chezmoidata/handlers.yaml the default app per file type, see File handlers
+.chezmoidata/superwhisper.yaml superwhisper's word list and its model, see superwhisper
 .chezmoiremove             home-directory files a past commit wrote and later dropped
-.chezmoitemplates/Brewfile formulae, taps, fonts and Homerow
+.chezmoitemplates/Brewfile formulae, taps, fonts, Homerow and superwhisper
 .chezmoitemplates/facts.sh shared script preamble: environment, predicates, markers
 .chezmoiscripts/           everything the apply runs, see below
 .downloads-view/           the Python module that writes the Downloads .DS_Store record
@@ -608,7 +681,7 @@ dot_config/private_fish/   fish; `private_` means mode 0700
 dot_config/lazygit/        lazygit's config; its state and PR cache next to it are never managed
 dot_hammerspoon/           init.lua, windows.lua, status-message.lua
 dot_local/                 the `code` symlink and the folders the `hs` installer needs
-private_Library/           the launch agents that start Homerow and Maccy at login
+private_Library/           the launch agents that start Homerow, Maccy and superwhisper at login
 dot_*                      the rest of the home directory, `dot_` standing in for the leading dot
 docs/PRDs/                 the PRD and the research behind all of this
 tests/                     bats suites, the Python unit tests, shellcheck and the secrets check
@@ -626,7 +699,7 @@ current list and adding a script means adding one file with a free number:
 | `2x` | shells: fish plugins, the login shell |
 | `3x` | GitHub and ssh |
 | `4x` | developer tools: asdf, the Claude Code CLI |
-| `5x` | keyboard, the quarantine flag on apps from the portal, the login agents, Maccy's shortcut |
+| `5x` | keyboard, superwhisper, the quarantine flag on apps from the portal, the login agents, Maccy's shortcut |
 | `6x` | macOS settings: defaults, Dock, Downloads view, iTerm2, display, file handlers |
 | `90` | the report, last |
 

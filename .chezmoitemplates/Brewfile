@@ -5,7 +5,7 @@
 # runs `brew bundle` on the result, which it leaves in the state directory.
 # Edit this file, not the generated copy, then `chezmoi apply`.
 #
-# Formulae, fonts and Homerow install on every Mac, a managed one included. Desktop
+# Formulae, fonts, Homerow and superwhisper install on every Mac, a managed one included. Desktop
 # casks and App Store apps are data, not template lines, because the script
 # has to skip the ones that are already in /Applications without Homebrew.
 #
@@ -61,6 +61,11 @@ cask "font-anonymice-nerd-font"
 # there is nothing for `brew bundle` to adopt. The Karabiner rule and the
 # defaults section that turn ⌘⇧Space into F20 for it run on every Mac too.
 cask "homerow"
+
+# superwhisper: dictation on F19 (a double ⌃, ⌥ or left ⌘ through Karabiner),
+# local Whisper, free tier. Every Mac, a managed one included, for the same
+# reasons as Homerow; run_after_54-superwhisper configures and launches it.
+cask "superwhisper"
 {{ if .personal }}
 # Personal.
 # Taps carry `trusted: true`: since Homebrew 6 a tap outside Homebrew's own

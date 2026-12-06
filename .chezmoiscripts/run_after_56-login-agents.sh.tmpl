@@ -1,6 +1,6 @@
 #!/bin/sh
-# Login agents: loads the launch agents that start Homerow and Maccy, which
-# also launches each app now.
+# Login agents: loads the launch agents that start Homerow, Maccy and
+# superwhisper, which also launches each app now.
 {{ template "facts.sh" . }}
 # The agent files are private_Library/LaunchAgents/<label>.plist, so chezmoi
 # has written them before this script runs. launchd reads that folder at login
@@ -55,4 +55,8 @@ load_agent Homerow ch.caillou.homerow 'approve Accessibility when it asks'
 # Maccy is installed by hand on the managed Mac only; .chezmoiignore writes
 # its agent only where the app is, and elsewhere this is a skip.
 load_agent Maccy ch.caillou.maccy
+# superwhisper is running already: script 54 launched it after writing its
+# settings, so loading the agent opens nothing new. .chezmoiignore writes the
+# agent once the bundle is there, which is the apply after the install.
+load_agent superwhisper ch.caillou.superwhisper
 exit 0

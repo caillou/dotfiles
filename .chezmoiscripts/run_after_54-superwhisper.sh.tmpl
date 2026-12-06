@@ -1,0 +1,266 @@
+#!/bin/sh
+# superwhisper: dictation on F19, set up before its first launch, then running.
+{{ template "facts.sh" . }}
+# Karabiner turns a double ⌃, ⌥ or left ⌘ into F19 (.karabiner/src/index.ts),
+# and this is the other half: superwhisper listens on F19, transcribes locally
+# with Whisper Large v3 Turbo, and knows the words in
+# .chezmoidata/superwhisper.yaml. The cask is in the Brewfile's core block, so
+# every Mac has the app by the time this runs; a Mac without it is skipped
+# without a word.
+#
+# Everything happens before the app is launched, in this order:
+#
+# 1. Gatekeeper's quarantine flag is cleared, so the first launch shows no
+#    "downloaded from the internet" dialog. A Homebrew cask carries the flag.
+#    Once a launch was approved the bundle carries com.apple.provenance and
+#    SIP keeps the flag; that bundle is left alone, as in script 55, which
+#    does the same for portal apps on a managed Mac only.
+# 2. The model, 1.6 GB, is downloaded when it is missing, to a .part file that
+#    becomes the model only once its size and sha256 match the data file. A
+#    failed download keeps the .part, and the next apply resumes it.
+# 3. The settings: the defaults domain (F19, no push to talk, sounds,
+#    playback, the active mode, onboarding done), the "voice" mode file and
+#    the word list. The two JSON files are the app's own, and it may rewrite
+#    them, so they are not chezmoi targets: drift there would stop every
+#    apply. jq merges the keys this script owns into whatever the file holds
+#    and compares the result with the file, sorted, so formatting the app
+#    chose is no difference.
+# 4. superwhisper holds its settings in memory and writes them back, so a
+#    running copy is quit before a write and opened again after it. Nothing
+#    differs on a settled Mac, so it is neither written nor restarted.
+# 5. The app is opened when it does not run: on the install apply that is the
+#    first launch, where it asks for Microphone and Accessibility.
+#
+# Writing the onboarding flags is meant to skip the setup window on a fresh
+# Mac; that has not been seen happen yet.
+
+XATTR="${DOTFILES_XATTR:-xattr}"
+PGREP="${DOTFILES_PGREP:-pgrep}"
+OSASCRIPT="${DOTFILES_OSASCRIPT:-osascript}"
+OPEN="${DOTFILES_OPEN:-open}"
+CURL="${DOTFILES_CURL:-curl}"
+JQ="${DOTFILES_JQ:-jq}"
+UUIDGEN="${DOTFILES_UUIDGEN:-uuidgen}"
+
+APP="superwhisper.app"
+DOMAIN="com.superduper.superwhisper"
+
+if ! app_present "$APP"; then
+  exit 0
+fi
+
+running() {
+  "$PGREP" -x superwhisper >/dev/null 2>&1
+}
+
+# --- 1. quarantine -------------------------------------------------------------
+
+if "$XATTR" -p com.apple.quarantine "$APPLICATIONS/$APP" >/dev/null 2>&1 &&
+  ! "$XATTR" -p com.apple.provenance "$APPLICATIONS/$APP" >/dev/null 2>&1; then
+  if [ -w "$APPLICATIONS/$APP" ]; then
+    echo "superwhisper: clearing Gatekeeper's flag before the first launch"
+    "$XATTR" -dr com.apple.quarantine "$APPLICATIONS/$APP" 2>/dev/null ||
+      echo "superwhisper: could not clear the flag; macOS asks once whether to open it"
+  else
+    echo "superwhisper: clearing Gatekeeper's flag before the first launch (sudo password needed)"
+    sudo "$XATTR" -dr com.apple.quarantine "$APPLICATIONS/$APP" 2>/dev/null ||
+      echo "superwhisper: could not clear the flag; macOS asks once whether to open it"
+  fi
+fi
+
+# --- 2. the model --------------------------------------------------------------
+
+SUPPORT="$HOME/Library/Application Support/superwhisper"
+MODEL="$SUPPORT/{{ .superwhisper.model.file }}"
+MODEL_URL='{{ .superwhisper.model.url }}'
+MODEL_BYTES='{{ .superwhisper.model.bytes | int64 }}'
+MODEL_SHA256='{{ .superwhisper.model.sha256 }}'
+
+if [ ! -f "$MODEL" ]; then
+  echo "superwhisper: downloading the Whisper Large v3 Turbo model, 1.6 GB; this takes a while"
+  mkdir -p "$SUPPORT"
+  part="$MODEL.part"
+  fetched=0
+  "$CURL" -fsSL --retry 3 -C - -o "$part" "$MODEL_URL" && fetched=1
+  if [ -f "$part" ] && [ "$(wc -c <"$part" | tr -d ' ')" = "$MODEL_BYTES" ] &&
+    [ "$(shasum -a 256 "$part" | cut -d ' ' -f 1)" = "$MODEL_SHA256" ]; then
+    mv "$part" "$MODEL"
+    echo "superwhisper: model downloaded"
+  elif [ "$fetched" = 1 ]; then
+    rm -f "$part"
+    echo "superwhisper: the model download does not match its size or sha256 and was deleted; the next \`chezmoi apply\` downloads it again"
+  else
+    echo "superwhisper: the model download stopped; the next \`chezmoi apply\` resumes it"
+  fi
+fi
+
+# --- 3. the settings, compared -------------------------------------------------
+
+# want <key> <type> <value as written> [<value as `defaults read` prints it>]
+#
+# In check mode it only records whether the key differs; in write mode it
+# writes the keys that do.
+mode='check'
+defaults_changed=0
+want() {
+  if default_is "$DOMAIN" "$1" "${4:-$3}"; then
+    return 0
+  fi
+  if [ "$mode" = write ]; then
+    defaults write "$DOMAIN" "$1" "-$2" "$3"
+  fi
+  defaults_changed=1
+}
+
+settle_defaults() {
+  # F19 is Carbon key code 80; the string is the one the app's recorder stores.
+  want KeyboardShortcuts_toggleRecording string '{"modifierKeyCodes":[],"mouseButtonNumbers":[],"carbonModifiers":0,"carbonKeyCode":80}'
+  want soundEffectTheme string simple
+  want defaultPlaybackBehavior string keepPlaying
+  want activeModeKey string voice
+  want lastSelectedModeKey string voice
+  want completedOnboarding bool true 1
+  want hasLaunchedBefore bool true 1
+  want onboardingProgress int 5
+  # The "Whisper models are now free" popup a fresh install shows once.
+  want seenFeatureAnnouncement.whisper bool true 1
+  want hasTrackedWhisperAnnouncement bool true 1
+  # Onboarding sets push to talk to fn; cleared, the key is absent.
+  if [ -n "$(defaults read "$DOMAIN" KeyboardShortcuts_pushToTalk 2>/dev/null)" ]; then
+    if [ "$mode" = write ]; then
+      defaults delete "$DOMAIN" KeyboardShortcuts_pushToTalk
+    fi
+    defaults_changed=1
+  fi
+}
+
+settle_defaults
+
+# The folder the app keeps its modes and settings in: the one it was told,
+# else the one it picks on a fresh Mac.
+folder="$(defaults read "$DOMAIN" appFolderDirectory 2>/dev/null || true)"
+FILES="${folder:-$HOME}/superwhisper"
+VOICE="$FILES/modes/voice.json"
+SETTINGS="$FILES/settings/settings.json"
+
+# The "voice" mode as superwhisper writes a new mode, plus the keys that make
+# it dictation in any language through the local model with no rewrite.
+VOICE_BASE='{"activationApps":[],"activationSites":[],"autocapitalizeInsert":true,"contextFromActiveApplication":false,"contextFromClipboard":false,"contextFromSelection":false,"contextTemplate":"Use the copied text as context to complete this task.\n\nCopied text: ","description":"","diarize":false,"iconName":"","literalPunctuation":false,"promptExamples":[],"realtimeOutput":false,"script":"","scriptEnabled":false,"translateToEnglish":false,"useSystemAudio":false,"version":1}'
+VOICE_KEYS='{"type":"voice","key":"voice","name":"Voice to Text","languageModelID":"","voiceModelID":"large-v3-turbo","language":"auto","prompt":""}'
+SETTINGS_BASE='{"favoriteModelIDs":["large-v3-turbo"],"modeKeys":[],"replacements":[],"vocabulary":[]}'
+WORDS="$(
+  cat <<'JSON'
+{{ dict "vocabulary" .superwhisper.vocabulary "replacements" .superwhisper.replacements | toJson }}
+JSON
+)"
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+# One fresh id per replacement the list carries; only the ones appended use it.
+ids="$(printf '%s' "$WORDS" | "$JQ" -r '.replacements[] | .original' | while read -r _; do "$UUIDGEN"; done)"
+
+# staged <file> <name> <jq filter> [args] -> 0 when <file> needs the staged copy
+#
+# The staged copy is the filter applied to the file, or to null when it is
+# missing, and lands in $work/<name>. A file jq cannot read is left alone.
+staged() {
+  file="$1"
+  name="$2"
+  shift 2
+  if [ -f "$file" ]; then
+    if ! "$JQ" "$@" "$file" >"$work/$name" 2>/dev/null; then
+      echo "superwhisper: $file is not JSON jq can read, so it was left alone"
+      return 1
+    fi
+    [ "$("$JQ" -cS . "$file")" != "$("$JQ" -cS . "$work/$name")" ]
+  else
+    "$JQ" -n "$@" >"$work/$name"
+  fi
+}
+
+# jq filters: the $ names are jq's, not the shell's.
+# shellcheck disable=SC2016
+voice_filter='(. // $base) + $keys'
+# The union: words missing from the file are appended, a replacement whose
+# `original` is there gets the list's `with`, a new one is appended with an id.
+# shellcheck disable=SC2016
+settings_filter='
+  (. // $base)
+  | .vocabulary = ((.vocabulary // []) as $have
+      | $have + [$words.vocabulary[] | select(. as $w | $have | any(. == $w) | not)])
+  | reduce ($words.replacements | to_entries[]) as $r (.;
+      if any(.replacements[]?; .original == $r.value.original)
+      then .replacements |= map(if .original == $r.value.original then .with = $r.value.with else . end)
+      else .replacements = ((.replacements // []) + [{id: $ids[$r.key], original: $r.value.original, with: $r.value.with}])
+      end)
+'
+
+voice_changed=0
+settings_changed=0
+if has_command "$JQ"; then
+  if staged "$VOICE" voice.json --argjson base "$VOICE_BASE" --argjson keys "$VOICE_KEYS" "$voice_filter"; then
+    voice_changed=1
+  fi
+  if staged "$SETTINGS" settings.json --argjson base "$SETTINGS_BASE" --argjson words "$WORDS" \
+    --argjson ids "$(printf '%s\n' "$ids" | "$JQ" -R . | "$JQ" -sc 'map(select(. != ""))')" "$settings_filter"; then
+    settings_changed=1
+  fi
+else
+  echo "superwhisper: no jq yet, so the voice mode and the word list wait for the next \`chezmoi apply\`"
+fi
+
+# --- 4. the settings, written ----------------------------------------------------
+
+was_running=0
+if running; then
+  was_running=1
+fi
+
+if [ "$defaults_changed$voice_changed$settings_changed" != 000 ]; then
+  if [ "$was_running" = 1 ]; then
+    # quit is asynchronous; a write before the old process is gone is lost.
+    "$OSASCRIPT" -e 'tell application "superwhisper" to quit' >/dev/null 2>&1 || true
+    tries=0
+    while running && [ "$tries" -lt 100 ]; do
+      sleep 0.1
+      tries=$((tries + 1))
+    done
+    if running; then
+      echo "superwhisper: its settings differ, but it did not quit; quit it and run \`chezmoi apply\` again"
+      exit 0
+    fi
+  fi
+  what=""
+  if [ "$defaults_changed" = 1 ]; then
+    mode='write'
+    settle_defaults
+    what="its preferences"
+  fi
+  if [ "$voice_changed" = 1 ]; then
+    mkdir -p "$(dirname "$VOICE")"
+    cp "$work/voice.json" "$VOICE"
+    what="${what:+$what, }the voice mode"
+  fi
+  if [ "$settings_changed" = 1 ]; then
+    mkdir -p "$(dirname "$SETTINGS")"
+    cp "$work/settings.json" "$SETTINGS"
+    what="${what:+$what, }the word list"
+  fi
+  echo "superwhisper: wrote $what"
+fi
+
+# --- 5. running ------------------------------------------------------------------
+
+if ! running; then
+  if "$OPEN" -g -a superwhisper; then
+    if [ "$was_running" = 1 ]; then
+      echo "superwhisper: restarted"
+    else
+      echo "superwhisper: launched"
+    fi
+  else
+    echo "superwhisper: could not be opened; open it by hand"
+  fi
+fi
+exit 0

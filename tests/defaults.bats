@@ -229,7 +229,7 @@ EOF
   applied
   [ "$status" -eq 0 ]
   writes_all <<'EOF'
-defaults write com.apple.HIToolbox AppleEnabledInputSources -array <dict><key>InputSourceKind</key><string>Keyboard Layout</string><key>KeyboardLayout ID</key><integer>252</integer><key>KeyboardLayout Name</key><string>ABC</string></dict> <dict><key>Bundle ID</key><string>com.apple.CharacterPaletteIM</string><key>InputSourceKind</key><string>Non Keyboard Input Method</string></dict> <dict><key>Bundle ID</key><string>com.apple.inputmethod.ironwood</string><key>InputSourceKind</key><string>Non Keyboard Input Method</string></dict>
+defaults write com.apple.HIToolbox AppleEnabledInputSources -array <dict><key>InputSourceKind</key><string>Keyboard Layout</string><key>KeyboardLayout ID</key><integer>252</integer><key>KeyboardLayout Name</key><string>ABC</string></dict> <dict><key>Bundle ID</key><string>com.apple.CharacterPaletteIM</string><key>InputSourceKind</key><string>Non Keyboard Input Method</string></dict>
 defaults write com.apple.HIToolbox AppleSelectedInputSources -array <dict><key>InputSourceKind</key><string>Keyboard Layout</string><key>KeyboardLayout ID</key><integer>252</integer><key>KeyboardLayout Name</key><string>ABC</string></dict>
 defaults write com.apple.HIToolbox AppleInputSourceHistory -array <dict><key>InputSourceKind</key><string>Keyboard Layout</string><key>KeyboardLayout ID</key><integer>252</integer><key>KeyboardLayout Name</key><string>ABC</string></dict>
 defaults write com.apple.HIToolbox AppleCurrentKeyboardLayoutInputSourceID -string com.apple.keylayout.ABC
@@ -479,14 +479,11 @@ EOF
   [ "$quit" -lt "$launch" ]
 }
 
-@test "dictation is enabled with its three languages" {
+@test "Apple dictation is no longer turned on: superwhisper dictates" {
   applied
   [ "$status" -eq 0 ]
-  writes_all <<'EOF'
-defaults write com.apple.HIToolbox AppleDictationAutoEnable -int 1
-defaults write com.apple.assistant.support Dictation Enabled -bool true
-defaults write com.apple.speech.recognition.AppleSpeechRecognition.prefs DictationIMPreferredLanguageIdentifiers -array en_US fr_CH de_CH
-EOF
+  run grep -E 'AppleDictationAutoEnable|Dictation Enabled|DictationIMPreferredLanguageIdentifiers|inputmethod.ironwood' "$LOG"
+  [ "$status" -ne 0 ]
 }
 
 @test "what the notes mark informational or dropped is never written" {
@@ -515,11 +512,11 @@ with open(sys.argv[1], "rb") as f:
   [ "$status" -ne 0 ]
 }
 
-@test "entry 164 carries the captured parameters, including the one over int64" {
+@test "entry 164 is switched off and keeps the captured parameters, including the one over int64" {
   applied
   run hotkey 164
   [ "$status" -eq 0 ]
-  [ "$output" = "{'enabled': True, 'value': {'parameters': [262144, 18446744073709289471], 'type': 'modifier'}}" ]
+  [ "$output" = "{'enabled': False, 'value': {'parameters': [262144, 18446744073709289471], 'type': 'modifier'}}" ]
 }
 
 @test "the other hotkeys of the domain survive the edit" {

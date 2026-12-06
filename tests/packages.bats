@@ -67,10 +67,11 @@ refute_brewfile_has() {
     brewfile_has 'cask "font-ibm-plex-sans"'
     brewfile_has 'cask "font-anonymice-nerd-font"'
     brewfile_has 'cask "homerow"'
+    brewfile_has 'cask "superwhisper"'
   done
 }
 
-@test "a managed machine gets formulae, fonts and Homerow only" {
+@test "a managed machine gets formulae, fonts, Homerow and superwhisper only" {
   stub_brew
   packages true true true
   [ "$status" -eq 0 ]
@@ -80,7 +81,8 @@ refute_brewfile_has() {
   [ "$output" = 'cask "font-ibm-plex-mono"
 cask "font-ibm-plex-sans"
 cask "font-anonymice-nerd-font"
-cask "homerow"' ]
+cask "homerow"
+cask "superwhisper"' ]
 }
 
 @test "the personal group appears only when its flag is set" {

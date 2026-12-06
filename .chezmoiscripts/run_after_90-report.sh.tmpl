@@ -66,11 +66,13 @@ if app_present 'Homerow.app'; then
   note 'Homerow asks on its first launch; its labels need the permission.'
 fi
 
-# --- settings only a human can finish --------------------------------------
+if app_present 'superwhisper.app'; then
+  step 'Approve superwhisper in System Settings > Privacy & Security: Microphone'
+  note 'and Accessibility. It asks on its first launch; Accessibility is what'
+  note 'types the text into the app in front.'
+fi
 
-step 'Turn dictation on once by hand: press Control twice, accept the consent'
-note 'dialog, then let the language models for en_US, fr_CH and de_CH download'
-note 'in System Settings > Keyboard > Dictation.'
+# --- settings only a human can finish --------------------------------------
 
 if ! marked pointer-speed-applied; then
   step 'Check the tracking speed in System Settings > Trackpad and > Mouse:'

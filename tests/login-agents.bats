@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 #
-# Login agents: the launch agents that start Homerow and Maccy, written by
+# Login agents: the launch agents that start Homerow, Maccy and superwhisper, written by
 # chezmoi and loaded by run_after_56-login-agents.
 #
 # Nothing here touches this Mac. HOME is temporary, Applications is a folder
@@ -23,6 +23,7 @@ setup() {
   AGENTS="$HOME/Library/LaunchAgents"
   HOMEROW="$AGENTS/ch.caillou.homerow.plist"
   MACCY="$AGENTS/ch.caillou.maccy.plist"
+  SUPERWHISPER="$AGENTS/ch.caillou.superwhisper.plist"
   LOADED="$BATS_TEST_TMPDIR/loaded"   # one loaded label per line
   BROKEN="$BATS_TEST_TMPDIR/broken"   # exists while bootstrap fails
   LOG="$BATS_TEST_TMPDIR/commands.log"
@@ -88,6 +89,14 @@ agent_is() {
   [ "$status" -eq 0 ]
   agent_is "$HOMEROW" ch.caillou.homerow Homerow
   [ ! -e "$MACCY" ]
+  [ ! -e "$SUPERWHISPER" ]
+}
+
+@test "with superwhisper an apply writes its agent, a valid plist" {
+  mkdir -p "$DOTFILES_APPLICATIONS/superwhisper.app"
+  run apply_library
+  [ "$status" -eq 0 ]
+  agent_is "$SUPERWHISPER" ch.caillou.superwhisper superwhisper
 }
 
 @test "the agent files are not templates, so chezmoi re-add works on them" {
@@ -131,6 +140,16 @@ agent_is() {
   grep -qxF ch.caillou.maccy "$LOADED"
   [ "$output" = 'maccy: login agent loaded and Maccy launched' ]
   [ -f "$DOTFILES_STATE/maccy-agent.hash" ]
+}
+
+@test "superwhisper's agent is loaded like the others" {
+  installed superwhisper
+  agents
+  [ "$status" -eq 0 ]
+  ran "launchctl bootstrap gui/501 $SUPERWHISPER"
+  grep -qxF ch.caillou.superwhisper "$LOADED"
+  [ "$output" = 'superwhisper: login agent loaded and superwhisper launched' ]
+  [ -f "$DOTFILES_STATE/superwhisper-agent.hash" ]
 }
 
 @test "with both apps both agents are loaded" {

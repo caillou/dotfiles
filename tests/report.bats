@@ -174,6 +174,7 @@ FAKE_APPS='{"apps":[
   refute_says 'Approve Karabiner-Elements'
   refute_says 'Approve Hammerspoon'
   refute_says 'Approve Homerow'
+  refute_says 'Approve superwhisper'
 
   installed 'Karabiner-Elements.app'
   report false
@@ -191,6 +192,12 @@ FAKE_APPS='{"apps":[
   installed 'Homerow.app'
   report false
   says 'Approve Homerow'
+  refute_says 'Approve superwhisper'
+
+  installed 'superwhisper.app'
+  report false
+  says 'Approve superwhisper'
+  says 'Microphone'
 }
 
 @test "an installed Karabiner that has never run is asked to be launched once" {
@@ -211,10 +218,10 @@ FAKE_APPS='{"apps":[
 
 # --- the settings a marker decides -----------------------------------------
 
-@test "dictation always needs a human, so it is always listed" {
+@test "Apple dictation is no longer a step: superwhisper replaced it" {
   report false
-  says 'dictation'
-  says 'en_US, fr_CH and de_CH'
+  refute_says 'dictation'
+  refute_says 'Control twice'
 }
 
 @test "pointer speed is listed until the script that writes it marks success" {
@@ -341,7 +348,7 @@ FAKE_APPS='{"apps":[
   [ -n "$checklist" ]
   for item in \
     'Karabiner-Elements' 'Hammerspoon' 'Homerow' 'Input Monitoring' 'Accessibility' \
-    'Login Items & Extensions' 'karabiner/karabiner.json' 'dictation' \
+    'Login Items & Extensions' 'karabiner/karabiner.json' 'superwhisper' 'Microphone' \
     'tracking speed' 'Automatically adjust brightness' 'Azure DevOps' \
     'Self Service Portal' 'brew bundle' 'brew update && brew upgrade' \
     'App Store' 'admin password' \

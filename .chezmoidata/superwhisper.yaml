@@ -1,0 +1,32 @@
+# superwhisper: the word list every Mac gets, and the model it transcribes with.
+#
+# .chezmoiscripts/run_after_54-superwhisper.sh.tmpl merges the list into
+# ~/superwhisper/settings/settings.json as a union: what the app or a hand
+# added on one Mac stays there, and nothing is listed twice. Adding a word is
+# one line here, then `chezmoi apply`; a running superwhisper is restarted
+# once, because it keeps its settings in memory.
+#
+# vocabulary    words Whisper should spell this way, as they are written
+# replacements  `original` is what Whisper typed, `with` what should be typed
+#               instead. The match is on `original`: change `with` here and
+#               every Mac follows; the app's own id for the entry is kept.
+#
+# The model is the standard whisper.cpp file superwhisper itself downloads for
+# "Whisper Large v3 Turbo", fetched from the pinned whisper.cpp commit on
+# Hugging Face only when it is missing. Size and sha256 are those of the copy
+# superwhisper 3.5.2 downloaded on the first Mac; the script checks both before
+# the file takes its place.
+
+superwhisper:
+  vocabulary:
+    - chezmoi
+    - Karabiner
+  replacements:
+    - { original: "shimwa", with: "chezmoi" }
+    - { original: "Shimua", with: "chezmoi" }
+    - { original: "Chimoire", with: "chezmoi" }
+  model:
+    file: ggml-large-v3-turbo.bin
+    url: https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin
+    bytes: 1624555275
+    sha256: 1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69

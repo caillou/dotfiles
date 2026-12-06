@@ -53,6 +53,15 @@ const ifCaps = ifVar('caps-ctrl')
 // 200 ms is the value in Karabiner's to_if_alone documentation.
 const capsLockTap = { hold_down_milliseconds: 200 }
 
+// Which double tap starts dictation is logged, one line per tap, but only on
+// a Mac where the log's folder exists: create it by hand to start counting,
+// delete it to stop. Nothing in the dotfiles creates it.
+const dictationLog = '"$HOME/.local/state/dictation-taps"'
+const dictate = (key: 'left_option' | 'right_option' | 'left_control' | 'right_control' | 'left_command', name: string) =>
+  mapDoubleTap(key)
+    .to('f19')
+    .to$(`[ -d ${dictationLog} ] && echo "$(date +%F) ${name}" >> ${dictationLog}/taps.log`)
+
 writeToProfile('Default profile', [
   // Finder's own ⌘↑ (enclosing folder) and ⌘↓ (open) give way to ⌥↑ / ⌥↓,
   // which select the first / last item and scroll there. ⌘O still opens. ⇧
@@ -65,14 +74,20 @@ writeToProfile('Default profile', [
     map('up_arrow', 'command', 'shift').to('up_arrow', 'left_option'),
     map('down_arrow', 'command', 'shift').to('down_arrow', 'left_option'),
   ]),
-  // macOS takes one dictation shortcut, and "press ⌥ twice" is not among its
-  // presets. A double ⌥ becomes a double ⌃, the shortcut the defaults script
-  // sets (symbolic hotkey 164), so both start dictation. A single ⌥ is sent lazily and still modifies the
-  // next key; any key in between cancels the double tap, so typing ⌥-chars in
-  // a row never triggers it. Each ⌥ counts on its own: left-then-right does not.
-  rule('⌥⌥ starts dictation').manipulators([
-    mapDoubleTap('left_option').to('left_control').to('left_control'),
-    mapDoubleTap('right_option').to('left_control').to('left_control'),
+  // A double ⌃, ⌥ or left ⌘ becomes F19, a key no keyboard has, and
+  // superwhisper listens on F19 for dictation. Its own double-tap detection is
+  // not relied on. Right ⌘ is left out: it is the layer key. A single tap is
+  // sent lazily and still modifies the next key, so the right ⌥ layer keeps
+  // working; any key in between cancels the double tap, so typing ⌥-chars in
+  // a row never triggers it. Each key counts on its own: left-then-right does
+  // not. ⌃ and ⌘ are left alone in Remote Desktop, where the rule below swaps
+  // them.
+  rule('⌃⌃ / ⌥⌥ / ⌘⌘ is F19 for superwhisper').manipulators([
+    dictate('left_option', 'option'),
+    dictate('right_option', 'option'),
+    dictate('left_control', 'control').condition(ifRemoteDesktop.unless()),
+    dictate('right_control', 'control').condition(ifRemoteDesktop.unless()),
+    dictate('left_command', 'command').condition(ifRemoteDesktop.unless()),
   ]),
   rule('Right ⌘ layer', ifRemoteDesktop.unless()).manipulators([
     navKeys({ right: '⌘' }, macTabs),

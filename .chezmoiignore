@@ -29,3 +29,13 @@ tests/**
 {{- if not (stat $maccy) }}
 Library/LaunchAgents/ch.caillou.maccy.plist
 {{- end }}
+
+# superwhisper is in the Brewfile's core block, but its agent waits for the
+# bundle the same way: the apply that installs it runs the install after the
+# files are written, so the agent arrives with the next apply, and a Mac where
+# the install failed gets no agent that fails at every login. Script 54
+# launches the app on the install apply itself.
+{{- $superwhisper := printf "%s/superwhisper.app" (env "DOTFILES_APPLICATIONS" | default "/Applications") }}
+{{- if not (stat $superwhisper) }}
+Library/LaunchAgents/ch.caillou.superwhisper.plist
+{{- end }}
