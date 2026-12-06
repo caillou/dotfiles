@@ -406,7 +406,9 @@ Nothing in this repo creates it. Start counting with
 Homerow, Maccy and superwhisper start at login through launch agents chezmoi
 writes to `~/Library/LaunchAgents/ch.caillou.homerow.plist`,
 `ch.caillou.maccy.plist` and `ch.caillou.superwhisper.plist`, which run
-`open -g -a` on the app. Each app's own "launch
+`open -g -a` on the app. Each names its app's bundle identifier under
+`AssociatedBundleIdentifiers`, so System Settings > General > Login Items
+lists the agent under the app's name and icon instead of as "open". Each app's own "launch
 at login" switch is a login item the app registers from inside, so nothing
 outside the app can turn it on, and a fresh install would sit in
 `/Applications` until someone double-clicks it. The script

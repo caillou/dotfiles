@@ -20,6 +20,8 @@
     <string>-a</string>
     <string>superwhisper</string>
   </array>
+  <key>AssociatedBundleIdentifiers</key>
+  <string>com.superduper.superwhisper</string>
   <key>RunAtLoad</key>
   <true/>
 </dict>

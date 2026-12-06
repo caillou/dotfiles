@@ -19,6 +19,8 @@
     <string>-a</string>
     <string>Homerow</string>
   </array>
+  <key>AssociatedBundleIdentifiers</key>
+  <string>com.superultra.Homerow</string>
   <key>RunAtLoad</key>
   <true/>
 </dict>

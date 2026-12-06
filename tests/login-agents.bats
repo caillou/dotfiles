@@ -64,7 +64,8 @@ ran() { grep -qF "$1" "$LOG"; }
 
 # --- the agent files ---------------------------------------------------------
 
-# agent_is <plist> <label> <app> -> the file is a valid agent that opens <app>
+# agent_is <plist> <label> <app> <bundle id> -> the file is a valid agent that
+# opens <app> and names <bundle id>, so System Settings shows the app, not "open"
 agent_is() {
   run plutil -lint "$1"
   [ "$status" -eq 0 ]
@@ -74,20 +75,22 @@ agent_is() {
   [ "$output" = "true" ]
   run plutil -extract ProgramArguments json -o - "$1"
   [ "$output" = "[\"\\/usr\\/bin\\/open\",\"-g\",\"-a\",\"$3\"]" ]
+  run plutil -extract AssociatedBundleIdentifiers raw "$1"
+  [ "$output" = "$4" ]
 }
 
 @test "an apply writes both agents into LaunchAgents when Maccy is there, valid plists" {
   mkdir -p "$DOTFILES_APPLICATIONS/Maccy.app"
   run apply_library
   [ "$status" -eq 0 ]
-  agent_is "$HOMEROW" ch.caillou.homerow Homerow
-  agent_is "$MACCY" ch.caillou.maccy Maccy
+  agent_is "$HOMEROW" ch.caillou.homerow Homerow com.superultra.Homerow
+  agent_is "$MACCY" ch.caillou.maccy Maccy org.p0deje.Maccy
 }
 
 @test "without Maccy an apply writes Homerow's agent only" {
   run apply_library
   [ "$status" -eq 0 ]
-  agent_is "$HOMEROW" ch.caillou.homerow Homerow
+  agent_is "$HOMEROW" ch.caillou.homerow Homerow com.superultra.Homerow
   [ ! -e "$MACCY" ]
   [ ! -e "$SUPERWHISPER" ]
 }
@@ -96,7 +99,7 @@ agent_is() {
   mkdir -p "$DOTFILES_APPLICATIONS/superwhisper.app"
   run apply_library
   [ "$status" -eq 0 ]
-  agent_is "$SUPERWHISPER" ch.caillou.superwhisper superwhisper
+  agent_is "$SUPERWHISPER" ch.caillou.superwhisper superwhisper com.superduper.superwhisper
 }
 
 @test "the agent files are not templates, so chezmoi re-add works on them" {

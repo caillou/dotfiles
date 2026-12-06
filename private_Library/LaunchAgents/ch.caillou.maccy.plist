@@ -21,6 +21,8 @@
     <string>-a</string>
     <string>Maccy</string>
   </array>
+  <key>AssociatedBundleIdentifiers</key>
+  <string>org.p0deje.Maccy</string>
   <key>RunAtLoad</key>
   <true/>
 </dict>
