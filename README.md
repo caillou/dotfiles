@@ -417,7 +417,7 @@ stays quit until the next login. Loading an agent is often the app's first launc
 so the script clears Gatekeeper's quarantine flag on the bundle first, and
 no "downloaded from the internet" dialog appears. Maccy, the clipboard manager, is a cask in
 the Brewfile's core block on every Mac but a managed one, which has it from
-the App Store on the company's licence; its shortcut and agent apply to that
+the App Store on the company's licence; its settings and agent apply to that
 copy too. A Mac may already have it from the App Store or a download: the
 packages script drops the `cask "maccy"` line wherever `Maccy.app` exists without a
 Caskroom entry, the rule the `apps.yaml` casks follow, so `brew bundle` never
@@ -427,14 +427,19 @@ bundle the same way, so each arrives with the apply after the one that
 installs the app.
 
 Karabiner turns right ⌘ + V and right ⌥ + V into ⌃⌥V, and `run_after_57-maccy.sh.tmpl` sets
-Maccy's popup shortcut to ⌃⌥V. It runs on every apply rather than in the
+Maccy's popup shortcut to ⌃⌥V. The same script writes the rest of the setup
+made by hand on m5: paste on select (`pasteByDefault`), fuzzy search
+(`searchMode`), 999 items of history (`historySize`), and text, RTF and HTML as
+the only kinds of copy kept (`enabledPasteboardTypes`), so files and images
+no longer land in the history. It runs on every apply rather than in the
 defaults script, which re-runs only when its own text changes and would miss a
-Maccy installed later. It writes only when the value differs, and then
-restarts a running Maccy, which reads its shortcut at launch. Maccy is
-sandboxed: the write reaches its container only once Maccy has run, so on a
+Maccy installed later. It writes only the values that differ, comparing the
+list of types regardless of order, and then restarts a running Maccy once,
+since Maccy reads its shortcut at launch. Maccy is
+sandboxed: the writes reach its container only once Maccy has run, so on a
 fresh install the script waits for the copy script 56
-just launched, and otherwise leaves the shortcut to the next apply. When
-macOS refuses the write into the container, the script says so in one line
+just launched, and otherwise leaves the settings to the next apply. When
+macOS refuses a write into the container, the script says so in one line
 and exits cleanly, and the next apply tries again.
 
 ## superwhisper
@@ -720,7 +725,7 @@ current list and adding a script means adding one file with a free number:
 | `2x` | shells: fish plugins, the login shell |
 | `3x` | GitHub and ssh |
 | `4x` | developer tools: asdf, the Claude Code CLI |
-| `5x` | keyboard, superwhisper, the quarantine flag on apps from the portal, the login agents, Maccy's shortcut |
+| `5x` | keyboard, superwhisper, the quarantine flag on apps from the portal, the login agents, Maccy's settings |
 | `6x` | macOS settings: defaults, Dock, Downloads view, iTerm2, display, file handlers |
 | `90` | the report, last |
 

@@ -1,32 +1,35 @@
 #!/bin/sh
-# Maccy: sets the shortcut that opens its clipboard history to ⌃⌥V.
+# Maccy: writes its settings, the ones set by hand on m5: the ⌃⌥V shortcut
+# that opens its clipboard history, paste on select, fuzzy search, 999 items,
+# and text, RTF and HTML as the only kinds of copy it keeps.
 {{ template "facts.sh" . }}
 # Karabiner turns right ⌘ + V into ⌃⌥V (navKeys in .karabiner/src/index.ts),
 # and this is the other half: Maccy listens on ⌃⌥V. Maccy is a Brewfile cask,
-# installed by script 10 on the apply that first lists it, so the write sits
+# installed by script 10 on the apply that first lists it, so the writes sit
 # here and not in the defaults script: that one re-runs only when its own
-# text changes, and a Maccy installed after it last ran would never get the
-# shortcut. This script runs on every apply, does nothing without Maccy, and
+# text changes, and a Maccy installed after it last ran would never get its
+# settings. This script runs on every apply, does nothing without Maccy, and
 # writes only a value that differs, so a settled Mac is not touched.
 #
 # Maccy is sandboxed. `defaults` reaches the preferences in its container,
-# but that container exists only once Maccy has run; before that the write
+# but that container exists only once Maccy has run; before that the writes
 # would land in ~/Library/Preferences, which Maccy never reads. The login
 # agent script before this one launches a fresh install, so the container
-# is waited for briefly while Maccy starts. macOS can still refuse the write
+# is waited for briefly while Maccy starts. macOS can still refuse a write
 # into the container (it did on m5, with `set -eu` ending the whole apply
 # there), so a refusal is reported and left to the next apply.
 #
-# The value is the one Maccy's recorder stores for ⌃⌥V: key code 9 is V,
-# 6144 is the Carbon mask for Control (4096) plus Option (2048). Maccy reads
-# its shortcut at launch, so a running copy is quit and opened again.
+# The shortcut is the value Maccy's recorder stores for ⌃⌥V: key code 9 is
+# V, 6144 is the Carbon mask for Control (4096) plus Option (2048). The
+# pasteboard types leave out files and images (file-url, jpeg, png, heic,
+# tiff), which Maccy keeps by default. Maccy reads its shortcut at launch,
+# so a running copy is quit and opened again, once for all the writes.
 
 OSASCRIPT="${DOTFILES_OSASCRIPT:-osascript}"
 OPEN="${DOTFILES_OPEN:-open}"
 PGREP="${DOTFILES_PGREP:-pgrep}"
 
 DOMAIN="org.p0deje.Maccy"
-KEY="KeyboardShortcuts_popup"
 SHORTCUT='{"carbonKeyCode":9,"carbonModifiers":6144}'
 CONTAINER="$HOME/Library/Containers/$DOMAIN"
 
@@ -44,20 +47,58 @@ while [ ! -d "$CONTAINER" ] && maccy_running && [ "$tries" -lt 50 ]; do
   tries=$((tries + 1))
 done
 if [ ! -d "$CONTAINER" ]; then
-  echo "maccy: Maccy has not run yet, so its ⌃⌥V shortcut was not set; open Maccy, then the next \`chezmoi apply\` sets it"
+  echo "maccy: Maccy has not run yet, so its settings (⌃⌥V and the rest) were not written; open Maccy, then the next \`chezmoi apply\` writes them"
   exit 0
 fi
 
-if default_is "$DOMAIN" "$KEY" "$SHORTCUT"; then
-  exit 0
-fi
-if ! defaults write "$DOMAIN" "$KEY" -string "$SHORTCUT"; then
-  echo "maccy: macOS refused the write to Maccy's preferences, so ⌃⌥V is not set; give your terminal Full Disk Access (or set ⌃⌥V in Maccy's settings), then run \`chezmoi apply\` again"
+# `defaults read` prints an array in the old plist form, one quoted item per
+# indented line between parentheses, and a bool as 1 or 0. Both sides of a
+# comparison go through this: quotes, commas, parentheses and blanks are
+# dropped and the items sorted, so the order Maccy keeps its set in does not
+# count. No value written here has a blank, comma or parenthesis that matters.
+normalise() {
+  tr -d ' \t"(),' | sed '/^$/d' | sort | paste -s -d ' ' -
+}
+
+changed=false
+
+# setting <key> <type> <value>...: writes the key unless it already holds the
+# value; a refusal is reported and ends the script.
+setting() {
+  key="$1"
+  type="$2"
+  shift 2
+  if [ "$type" = -bool ]; then
+    case "$1" in
+    true) want=1 ;;
+    *) want=0 ;;
+    esac
+  else
+    want="$(printf '%s\n' "$@" | normalise)"
+  fi
+  have="$(defaults read "$DOMAIN" "$key" 2>/dev/null | normalise)"
+  if [ "$have" = "$want" ]; then
+    return 0
+  fi
+  if ! defaults write "$DOMAIN" "$key" "$type" "$@"; then
+    echo "maccy: macOS refused the write to Maccy's preferences, so its settings (⌃⌥V and the rest) are not all set; give your terminal Full Disk Access (or set them in Maccy's settings), then run \`chezmoi apply\` again"
+    exit 0
+  fi
+  changed=true
+}
+
+setting KeyboardShortcuts_popup -string "$SHORTCUT"
+setting historySize -int 999
+setting pasteByDefault -bool true
+setting searchMode -string fuzzy
+setting enabledPasteboardTypes -array public.rtf public.html public.utf8-plain-text
+
+if [ "$changed" = false ]; then
   exit 0
 fi
 
 if ! maccy_running; then
-  echo "maccy: shortcut set to ⌃⌥V; it applies when Maccy starts"
+  echo "maccy: settings written; they apply when Maccy starts"
   exit 0
 fi
 
@@ -69,12 +110,12 @@ while maccy_running && [ "$tries" -lt 50 ]; do
   tries=$((tries + 1))
 done
 if maccy_running; then
-  echo "maccy: shortcut set to ⌃⌥V, but Maccy did not quit; quit it and open it again by hand"
+  echo "maccy: settings written, but Maccy did not quit; quit it and open it again by hand"
   exit 0
 fi
 if "$OPEN" -g -a Maccy; then
-  echo "maccy: shortcut set to ⌃⌥V and Maccy restarted"
+  echo "maccy: settings written and Maccy restarted"
 else
-  echo "maccy: shortcut set to ⌃⌥V, but Maccy could not be opened; open it by hand"
+  echo "maccy: settings written, but Maccy could not be opened; open it by hand"
 fi
 exit 0

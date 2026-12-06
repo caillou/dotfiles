@@ -1,11 +1,14 @@
 #!/usr/bin/env bats
 #
-# Maccy: the ⌃⌥V shortcut run_after_57-maccy writes, and the restart that
-# makes a running Maccy pick it up.
+# Maccy: the settings run_after_57-maccy writes (the ⌃⌥V shortcut, paste on
+# select, fuzzy search, 999 items, text/RTF/HTML only), and the one restart
+# that makes a running Maccy pick them up.
 #
 # Nothing here touches this Mac. HOME is temporary, so Maccy's container is a
 # folder the test creates; Applications is a folder the test fills in.
-# `defaults` is a stub over a directory of key files that logs every write.
+# `defaults` is a stub over a directory of key files that logs every write;
+# it stores each value the way `defaults read` prints it, an array in the old
+# plist form and a bool as 1 or 0.
 # Whether Maccy runs is a file: `pgrep` answers from it, `osascript`'s quit
 # removes it unless the test makes Maccy refuse, and `open` creates it.
 
@@ -43,8 +46,31 @@ write)
     echo "Could not write domain $2; exiting" >&2
     exit 1
   fi
-  printf '%s %s %s %s\n' "$2" "$3" "$4" "$5" >>"$DEFAULTS_LOG"
-  printf '%s\n' "$5" >"$key"
+  domain="$2" name="$3" type="$4"
+  shift 4
+  printf '%s %s %s %s\n' "$domain" "$name" "$type" "$*" >>"$DEFAULTS_LOG"
+  case "$type" in
+  -array)
+    {
+      echo "("
+      i=0
+      for item in "$@"; do
+        i=$((i + 1))
+        sep=,
+        [ "$i" -eq "$#" ] && sep=
+        printf '    "%s"%s\n' "$item" "$sep"
+      done
+      echo ")"
+    } >"$key"
+    ;;
+  -bool)
+    case "$1" in
+    true | yes | 1) echo 1 ;;
+    *) echo 0 ;;
+    esac >"$key"
+    ;;
+  *) printf '%s\n' "$1" >"$key" ;;
+  esac
   ;;
 *)
   echo "unexpected: defaults $*" >&2
@@ -90,14 +116,38 @@ running() {
   : >"$RUNNING"
 }
 
-# preset <value as `defaults read` prints it>
+# preset <key> <value as `defaults read` prints it>
 preset() {
-  printf '%s\n' "$1" >"$DEFAULTS_STORE/org.p0deje.Maccy.KeyboardShortcuts_popup"
+  printf '%s\n' "$2" >"$DEFAULTS_STORE/org.p0deje.Maccy.$1"
+}
+
+# The m5's settings as `defaults read` prints them; the types in another
+# order than the script lists them, as Maccy may keep its set.
+settled() {
+  preset KeyboardShortcuts_popup "$SHORTCUT"
+  preset historySize 999
+  preset pasteByDefault 1
+  preset searchMode fuzzy
+  preset enabledPasteboardTypes '(
+    "public.utf8-plain-text",
+    "public.rtf",
+    "public.html"
+)'
 }
 
 says() { [[ "$output" == *"$1"* ]]; }
 ran() { grep -qF "$1" "$LOG"; }
 wrote() { grep -qxF "org.p0deje.Maccy KeyboardShortcuts_popup -string $SHORTCUT" "$DEFAULTS_LOG"; }
+wrote_all() {
+  wrote
+  grep -qxF 'org.p0deje.Maccy historySize -int 999' "$DEFAULTS_LOG"
+  grep -qxF 'org.p0deje.Maccy pasteByDefault -bool true' "$DEFAULTS_LOG"
+  grep -qxF 'org.p0deje.Maccy searchMode -string fuzzy' "$DEFAULTS_LOG"
+  grep -qxF 'org.p0deje.Maccy enabledPasteboardTypes -array public.rtf public.html public.utf8-plain-text' "$DEFAULTS_LOG"
+  [ "$(wc -l <"$DEFAULTS_LOG")" -eq 5 ]
+}
+quits() { grep -c 'osascript' "$LOG" || true; }
+opens() { grep -c '^open ' "$LOG" || true; }
 wrote_nothing() { [ ! -s "$DEFAULTS_LOG" ]; }
 
 @test "without Maccy nothing is run, written or said" {
@@ -122,41 +172,43 @@ wrote_nothing() { [ ! -s "$DEFAULTS_LOG" ]; }
   running
   maccy
   [ "$status" -eq 0 ]
-  wrote
+  wrote_all
   ran 'osascript -e tell application "Maccy" to quit'
   ran 'open -g -a Maccy'
   says 'Maccy restarted'
 }
 
-@test "a stopped Maccy gets the shortcut and stays stopped" {
+@test "a stopped Maccy gets all its settings and stays stopped" {
   installed
   has_run
   maccy
   [ "$status" -eq 0 ]
-  wrote
+  wrote_all
   ! ran 'osascript'
   ! ran 'open'
-  says 'applies when Maccy starts'
+  says 'apply when Maccy starts'
 }
 
 @test "a running Maccy with another shortcut is set, quit, then opened again" {
   installed
   has_run
   running
-  preset '{"carbonKeyCode":8,"carbonModifiers":768}'
+  settled
+  preset KeyboardShortcuts_popup '{"carbonKeyCode":8,"carbonModifiers":768}'
   maccy
   [ "$status" -eq 0 ]
   wrote
+  [ "$(wc -l <"$DEFAULTS_LOG")" -eq 1 ]
   [ "$(grep -n 'osascript' "$LOG" | head -n 1 | cut -d : -f 1)" -lt "$(grep -n '^open ' "$LOG" | cut -d : -f 1)" ]
   [ -e "$RUNNING" ]
-  says 'shortcut set to ⌃⌥V and Maccy restarted'
+  says 'settings written and Maccy restarted'
 }
 
-@test "a Maccy that already has ⌃⌥V is left alone, quietly" {
+@test "a Maccy that already has the m5's settings is left alone, quietly" {
   installed
   has_run
   running
-  preset "$SHORTCUT"
+  settled
   maccy
   [ "$status" -eq 0 ]
   [ -z "$output" ]
@@ -190,4 +242,66 @@ wrote_nothing() { [ ! -s "$DEFAULTS_LOG" ]; }
   [ "$(printf '%s\n' "$output" | grep -c '^maccy: ')" -eq 1 ]
   says 'refused the write'
   says 'chezmoi apply'
+}
+
+@test "a running Maccy with several differing settings is restarted once" {
+  installed
+  has_run
+  running
+  maccy
+  [ "$status" -eq 0 ]
+  wrote_all
+  [ "$(quits)" -eq 1 ]
+  [ "$(opens)" -eq 1 ]
+  [ "$(printf '%s\n' "$output" | grep -c '^maccy: ')" -eq 1 ]
+}
+
+@test "one differing setting is written alone and restarts Maccy once" {
+  installed
+  has_run
+  running
+  settled
+  preset enabledPasteboardTypes '(
+    "public.rtf",
+    "public.file-url",
+    "public.jpeg",
+    "public.html",
+    "public.png",
+    "public.heic",
+    "public.tiff",
+    "public.utf8-plain-text"
+)'
+  maccy
+  [ "$status" -eq 0 ]
+  grep -qxF 'org.p0deje.Maccy enabledPasteboardTypes -array public.rtf public.html public.utf8-plain-text' "$DEFAULTS_LOG"
+  [ "$(wc -l <"$DEFAULTS_LOG")" -eq 1 ]
+  [ "$(quits)" -eq 1 ]
+  [ "$(opens)" -eq 1 ]
+  says 'settings written and Maccy restarted'
+}
+
+@test "a setting stored as false is turned on" {
+  installed
+  has_run
+  settled
+  preset pasteByDefault 0
+  maccy
+  [ "$status" -eq 0 ]
+  grep -qxF 'org.p0deje.Maccy pasteByDefault -bool true' "$DEFAULTS_LOG"
+  [ "$(wc -l <"$DEFAULTS_LOG")" -eq 1 ]
+  says 'apply when Maccy starts'
+}
+
+@test "the settings written once are settled on the next run" {
+  installed
+  has_run
+  running
+  maccy
+  [ "$status" -eq 0 ]
+  : >"$DEFAULTS_LOG"; : >"$LOG"
+  maccy
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  wrote_nothing
+  ! ran 'osascript'
 }
