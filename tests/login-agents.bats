@@ -142,6 +142,21 @@ agent_is() {
   [ -f "$DOTFILES_STATE/maccy-agent.hash" ]
 }
 
+@test "a flagged bundle is cleared of Gatekeeper's flag before its agent launches it" {
+  installed Maccy
+  stub xattr "$LOG" <<'EOF'
+[ "$1" = -p ] && [ ! -e "$BATS_TEST_TMPDIR/cleared" ] && exit 0
+[ "$1" = -dr ] && touch "$BATS_TEST_TMPDIR/cleared" && exit 0
+exit 1
+EOF
+  export DOTFILES_XATTR="$STUB_BIN/xattr"
+  agents
+  [ "$status" -eq 0 ]
+  ran "xattr -dr com.apple.quarantine $DOTFILES_APPLICATIONS/Maccy.app"
+  [ "$(grep -n 'xattr -dr' "$LOG" | cut -d: -f1)" -lt "$(grep -n 'launchctl bootstrap' "$LOG" | cut -d: -f1)" ]
+  says "maccy: cleared Gatekeeper's flag before the launch"
+}
+
 @test "superwhisper's agent is loaded like the others" {
   installed superwhisper
   agents

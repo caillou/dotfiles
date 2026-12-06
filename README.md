@@ -413,7 +413,9 @@ outside the app can turn it on, and a fresh install would sit in
 `run_after_56-login-agents.sh.tmpl` loads each agent when its app is installed,
 which launches the app right away, and reloads it after an edit to the agent
 file; a loaded agent with an unchanged file is left alone, so an app you quit
-stays quit until the next login. Maccy, the clipboard manager, is a cask in
+stays quit until the next login. Loading an agent is often the app's first launch,
+so the script clears Gatekeeper's quarantine flag on the bundle first, and
+no "downloaded from the internet" dialog appears. Maccy, the clipboard manager, is a cask in
 the Brewfile's core block on every Mac but a managed one, which has it from
 the App Store on the company's licence; its shortcut and agent apply to that
 copy too. A Mac may already have it from the App Store or a download: the

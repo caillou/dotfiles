@@ -10,8 +10,15 @@
 # the file loaded last says whether a reload is due. A loaded agent with an
 # unchanged file is left alone: an app the user quit stays quit. An app that
 # is not installed is skipped without a word.
+#
+# Loading an agent is often the app's first launch, so Gatekeeper's quarantine
+# flag is cleared first, as script 54 does: a Homebrew cask carries it, and
+# with it macOS asks whether to open an app "downloaded from the internet".
+# Only a bundle the user can write is cleared; a failure is no reason to ask
+# for a password, the dialog is the fallback.
 
 LAUNCHCTL="${DOTFILES_LAUNCHCTL:-launchctl}"
+XATTR="${DOTFILES_XATTR:-xattr}"
 USER_ID="${DOTFILES_UID:-$(id -u)}"
 
 # load_agent <app> <label> [what the user does next]
@@ -41,6 +48,12 @@ load_agent() {
       return 0
     fi
     "$LAUNCHCTL" bootout "gui/$USER_ID/$label" >/dev/null 2>&1 || true
+  fi
+
+  bundle="$APPLICATIONS/$app.app"
+  if "$XATTR" -p com.apple.quarantine "$bundle" >/dev/null 2>&1 && [ -w "$bundle" ]; then
+    "$XATTR" -dr com.apple.quarantine "$bundle" 2>/dev/null &&
+      echo "$name: cleared Gatekeeper's flag before the launch"
   fi
 
   if "$LAUNCHCTL" bootstrap "gui/$USER_ID" "$plist"; then
