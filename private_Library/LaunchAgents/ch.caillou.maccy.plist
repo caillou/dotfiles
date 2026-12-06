@@ -7,7 +7,8 @@
   someone double-clicks it. This agent opens the app at every login and, when
   run_after_56-login-agents loads it, right after the install. `open` of an
   app that already runs is a no-op, so the two mechanisms never fight.
-  .chezmoiignore writes this file only on a Mac that has Maccy.
+  Maccy comes from the Brewfile; .chezmoiignore writes this file only once
+  Maccy.app exists, which is the apply after the install.
 -->
 <plist version="1.0">
 <dict>

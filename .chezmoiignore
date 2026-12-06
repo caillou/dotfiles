@@ -19,12 +19,13 @@ tests/**
 # cannot drag it in and no apply ever touches it.
 .hammerspoon/Spoons
 .hammerspoon/Spoons/**
-
-# Maccy is installed by hand, on the managed Mac only, so its login agent is
-# written only where the bundle is: a Mac without Maccy gets no agent that
-# fails at every login and shows up under Login Items. The apply after the
-# install writes it. Like symlink_code, the folder is DOTFILES_APPLICATIONS
-# when a test sets it.
+# Maccy comes from the Brewfile, or from the App Store on a managed Mac, but
+# Maccy is in the Brewfile's core block, but its login agent is written only
+# where the bundle is: the apply that installs it writes the files before the
+# install runs, so the agent arrives with the next apply, and a Mac where the
+# install failed gets no agent that fails at every login and shows up under
+# Login Items. Like symlink_code, the folder is DOTFILES_APPLICATIONS when a
+# test sets it.
 {{- $maccy := printf "%s/Maccy.app" (env "DOTFILES_APPLICATIONS" | default "/Applications") }}
 {{- if not (stat $maccy) }}
 Library/LaunchAgents/ch.caillou.maccy.plist

@@ -5,7 +5,8 @@
 # runs `brew bundle` on the result, which it leaves in the state directory.
 # Edit this file, not the generated copy, then `chezmoi apply`.
 #
-# Formulae, fonts, Homerow and superwhisper install on every Mac, a managed one included. Desktop
+# Formulae, fonts, Homerow and superwhisper install on every Mac, a managed
+# one included; Maccy on every Mac but a managed one. Desktop
 # casks and App Store apps are data, not template lines, because the script
 # has to skip the ones that are already in /Applications without Homebrew.
 #
@@ -45,7 +46,8 @@ brew "ffmpeg"
 brew "yt-dlp"
 brew "worktrunk"
 brew "lefthook"
-brew "azure-cli"
+# The Azure CLI is a cask now; Homebrew dropped the formula.
+cask "azure-cli"
 brew "qrencode"
 brew "smartmontools"
 brew "mactop"
@@ -66,6 +68,16 @@ cask "homerow"
 # local Whisper, free tier. Every Mac, a managed one included, for the same
 # reasons as Homerow; run_after_54-superwhisper configures and launches it.
 cask "superwhisper"
+
+# Maccy: the clipboard manager, its popup on ⌃⌥V (right ⌘ + V or right ⌥ + V
+# through Karabiner); run_after_57-maccy sets the shortcut. Not on a managed
+# Mac: there Maccy comes from the App Store on the company's licence, and the
+# shortcut and login agent still apply to that copy. Where Maccy.app exists
+# without a Caskroom entry, run_after_10-packages drops this line, the rule
+# apps.yaml rows follow.
+{{ if not .managed -}}
+cask "maccy"
+{{ end -}}
 {{ if .personal }}
 # Personal.
 # Taps carry `trusted: true`: since Homebrew 6 a tap outside Homebrew's own

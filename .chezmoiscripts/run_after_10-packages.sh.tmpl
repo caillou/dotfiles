@@ -8,19 +8,31 @@
 cat >"$BREWFILE" <<'EOF_BREWFILE'
 {{ template "Brewfile" . -}}
 EOF_BREWFILE
-{{ if not .managed }}
-# Casks and App Store apps come from .chezmoidata/apps.yaml. They are appended
-# here rather than rendered into the template so the check below runs against
-# this machine's Applications folder.
-#
+
 # A cask is listed when its app bundle is absent, so there is nothing to adopt,
 # or when Homebrew installed it (a Caskroom entry exists), so it keeps being
 # upgraded and `brew bundle cleanup` still accounts for it. An app that arrived
 # by hand is left out: `brew bundle` would otherwise adopt and overwrite it.
 CASKROOM="${DOTFILES_CASKROOM:-${HOMEBREW_PREFIX:-/opt/homebrew}/Caskroom}"
 
+hand_installed() {
+  [ -n "$2" ] && app_present "$2" && [ ! -d "$CASKROOM/$1" ]
+}
+
+# Maccy is the one Brewfile cask that may already be there without Homebrew
+# (the App Store, a download), so the same rule drops its line from the
+# rendered Brewfile. A managed Mac's Brewfile has no such line.
+if grep -qxF 'cask "maccy"' "$BREWFILE" && hand_installed maccy Maccy.app; then
+  printf 'packages: leaving %s alone, it is installed without Homebrew\n' Maccy.app
+  grep -vxF 'cask "maccy"' "$BREWFILE" >"$BREWFILE.tmp"
+  mv "$BREWFILE.tmp" "$BREWFILE"
+fi
+{{ if not .managed }}
+# Casks and App Store apps come from .chezmoidata/apps.yaml. They are appended
+# here rather than rendered into the template so the check above runs against
+# this machine's Applications folder.
 add_cask() {
-  if [ -n "$2" ] && app_present "$2" && [ ! -d "$CASKROOM/$1" ]; then
+  if hand_installed "$1" "$2"; then
     printf 'packages: leaving %s alone, it is installed without Homebrew\n' "$2"
     return 0
   fi

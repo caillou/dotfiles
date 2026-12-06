@@ -196,11 +196,13 @@ back from the rendered copy.
 
 ## Adding a package
 
-Formulae, taps, fonts, Homerow and superwhisper live in
+Formulae, taps, fonts, Homerow, superwhisper and Maccy live in
 `.chezmoitemplates/Brewfile`, in a core block and two blocks guarded by the
 `personal` and `embedded` flags. Fonts, Homerow and superwhisper are casks but
 belong in the Brewfile because they install on every Mac, a managed one
-included: no portal carries them.
+included: no portal carries them. Maccy installs on every Mac but a managed
+one, which has it from the App Store on the company's licence, and alone gets
+the hand-install check described below.
 
 Either order works:
 
@@ -269,7 +271,7 @@ script is a catalogue only; it has not been updated since 2020.
 The setting goes in `.chezmoiscripts/run_onchange_after_60-defaults.sh.tmpl`,
 in the section for its domain (keyboard, input sources, scrolling, trackpad,
 screenshots, Finder, Safari, window manager, Dock, Control Center, wallpaper,
-dictation, Homerow, power). Write it with the
+dictation and Spotlight shortcuts, Homerow, power). Write it with the
 type macOS stored, which the diff shows you: `-bool`, `-int`, `-float`,
 `-string`.
 
@@ -283,6 +285,7 @@ the five processes that cache what was written. If your key belongs to some othe
 Nested values that `defaults write` cannot express go through
 `defaults export`, an edit, and `defaults import` on that domain. The dictation
 hotkey is the example: its parameter is larger than a signed 64-bit integer.
+The same edit sets Spotlight's hotkey, so the symbolic hotkeys have one writer.
 Never edit a plist file directly, cfprefsd's cache will clobber it.
 
 Two things that look like defaults but are not. The Dock's contents come from
@@ -385,6 +388,13 @@ and any key in between cancels the double tap, so typing ⌥-characters in a
 row never triggers it. Apple's own ⌃⌃ dictation shortcut (symbolic hotkey
 164) is switched off by the defaults script.
 
+⌘Space opens Spotlight, macOS's own launcher. The defaults script turns on
+symbolic hotkey 64 (Show Spotlight search) with ⌘Space, so a Mac where an
+earlier launcher had switched it off gets it back; hotkey 65, Finder's search
+window on ⌥⌘Space, is left as the Mac has it. Alfred held ⌘Space and the
+clipboard history until 2026-12; Spotlight and Maccy replace it, and it is no
+longer installed.
+
 Which double tap gets used can be counted, on one Mac at a time. Each tap
 appends a line, the date and `control`, `option` or `command`, to
 `~/.local/state/dictation-taps/taps.log`, but only while that folder exists.
@@ -403,11 +413,16 @@ outside the app can turn it on, and a fresh install would sit in
 `run_after_56-login-agents.sh.tmpl` loads each agent when its app is installed,
 which launches the app right away, and reloads it after an edit to the agent
 file; a loaded agent with an unchanged file is left alone, so an app you quit
-stays quit until the next login. Maccy is installed by hand on the managed Mac
-only and is not in `apps.yaml`; `.chezmoiignore` skips its agent while
-`/Applications/Maccy.app` is missing, so a Mac without Maccy gets nothing.
-superwhisper's agent waits for its bundle the same way, so it arrives with
-the apply after the one that installs the app.
+stays quit until the next login. Maccy, the clipboard manager, is a cask in
+the Brewfile's core block on every Mac but a managed one, which has it from
+the App Store on the company's licence; its shortcut and agent apply to that
+copy too. A Mac may already have it from the App Store or a download: the
+packages script drops the `cask "maccy"` line wherever `Maccy.app` exists without a
+Caskroom entry, the rule the `apps.yaml` casks follow, so `brew bundle` never
+adopts or overwrites that copy. `.chezmoiignore` skips Maccy's agent while
+`/Applications/Maccy.app` is missing, and superwhisper's agent waits for its
+bundle the same way, so each arrives with the apply after the one that
+installs the app.
 
 Karabiner turns right ⌘ + V and right ⌥ + V into ⌃⌥V, and `run_after_57-maccy.sh.tmpl` sets
 Maccy's popup shortcut to ⌃⌥V. It runs on every apply rather than in the
@@ -416,7 +431,9 @@ Maccy installed later. It writes only when the value differs, and then
 restarts a running Maccy, which reads its shortcut at launch. Maccy is
 sandboxed: the write reaches its container only once Maccy has run, so on a
 fresh install the script waits for the copy script 56
-just launched, and otherwise leaves the shortcut to the next apply.
+just launched, and otherwise leaves the shortcut to the next apply. When
+macOS refuses the write into the container, the script says so in one line
+and exits cleanly, and the next apply tries again.
 
 ## superwhisper
 
@@ -617,6 +634,8 @@ Every apply, while the app is installed:
 - **Approve superwhisper** in the same pane: Microphone and Accessibility. It
   asks on its first launch, which script 54 starts; Accessibility is what
   types the text into the app in front.
+- **Approve Maccy** in the same pane: Accessibility. It asks the first time
+  it pastes; pasting the picked entry into the app in front needs it.
 - **Launch Karabiner-Elements once**, while
   `~/.config/karabiner/karabiner.json` does not exist. Karabiner creates the
   file and its Default profile on first launch; the next apply builds the rules
@@ -671,7 +690,7 @@ off. After that it does not prompt.
 .chezmoidata/handlers.yaml the default app per file type, see File handlers
 .chezmoidata/superwhisper.yaml superwhisper's word list and its model, see superwhisper
 .chezmoiremove             home-directory files a past commit wrote and later dropped
-.chezmoitemplates/Brewfile formulae, taps, fonts, Homerow and superwhisper
+.chezmoitemplates/Brewfile formulae, taps, fonts, Homerow, superwhisper and Maccy
 .chezmoitemplates/facts.sh shared script preamble: environment, predicates, markers
 .chezmoiscripts/           everything the apply runs, see below
 .downloads-view/           the Python module that writes the Downloads .DS_Store record

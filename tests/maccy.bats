@@ -18,6 +18,7 @@ setup() {
   export DOTFILES_APPLICATIONS="$BATS_TEST_TMPDIR/Applications"
   export DEFAULTS_STORE="$BATS_TEST_TMPDIR/defaults"
   export DEFAULTS_LOG="$BATS_TEST_TMPDIR/defaults.log"
+  export DEFAULTS_REFUSE="$BATS_TEST_TMPDIR/defaults-refuse" # exists while macOS refuses the write
   export RUNNING="$BATS_TEST_TMPDIR/maccy-running"  # exists while Maccy runs
   export STUBBORN="$BATS_TEST_TMPDIR/maccy-stubborn" # exists while quit fails
   export CONTAINER="$HOME/Library/Containers/org.p0deje.Maccy"
@@ -38,6 +39,10 @@ read)
   cat "$key"
   ;;
 write)
+  if [ -e "$DEFAULTS_REFUSE" ]; then
+    echo "Could not write domain $2; exiting" >&2
+    exit 1
+  fi
   printf '%s %s %s %s\n' "$2" "$3" "$4" "$5" >>"$DEFAULTS_LOG"
   printf '%s\n' "$5" >"$key"
   ;;
@@ -170,4 +175,19 @@ wrote_nothing() { [ ! -s "$DEFAULTS_LOG" ]; }
   wrote
   ! ran 'open'
   says 'did not quit'
+}
+
+@test "a write macOS refuses is reported in one line and the apply goes on" {
+  installed
+  has_run
+  running
+  : >"$DEFAULTS_REFUSE"
+  maccy
+  [ "$status" -eq 0 ]
+  wrote_nothing
+  ! ran 'osascript'
+  ! ran 'open'
+  [ "$(printf '%s\n' "$output" | grep -c '^maccy: ')" -eq 1 ]
+  says 'refused the write'
+  says 'chezmoi apply'
 }

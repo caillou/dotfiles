@@ -2,18 +2,20 @@
 # Maccy: sets the shortcut that opens its clipboard history to ⌃⌥V.
 {{ template "facts.sh" . }}
 # Karabiner turns right ⌘ + V into ⌃⌥V (navKeys in .karabiner/src/index.ts),
-# and this is the other half: Maccy listens on ⌃⌥V. Maccy is installed by hand
-# on the managed Mac only, so the write sits here and not in the defaults
-# script: that one re-runs only when its own text changes, and a Maccy
-# installed after it last ran would never get the shortcut. This script runs
-# on every apply, does nothing without Maccy, and writes only a value that
-# differs, so a settled Mac is not touched.
+# and this is the other half: Maccy listens on ⌃⌥V. Maccy is a Brewfile cask,
+# installed by script 10 on the apply that first lists it, so the write sits
+# here and not in the defaults script: that one re-runs only when its own
+# text changes, and a Maccy installed after it last ran would never get the
+# shortcut. This script runs on every apply, does nothing without Maccy, and
+# writes only a value that differs, so a settled Mac is not touched.
 #
 # Maccy is sandboxed. `defaults` reaches the preferences in its container,
 # but that container exists only once Maccy has run; before that the write
 # would land in ~/Library/Preferences, which Maccy never reads. The login
 # agent script before this one launches a fresh install, so the container
-# is waited for briefly while Maccy starts.
+# is waited for briefly while Maccy starts. macOS can still refuse the write
+# into the container (it did on m5, with `set -eu` ending the whole apply
+# there), so a refusal is reported and left to the next apply.
 #
 # The value is the one Maccy's recorder stores for ⌃⌥V: key code 9 is V,
 # 6144 is the Carbon mask for Control (4096) plus Option (2048). Maccy reads
@@ -49,7 +51,10 @@ fi
 if default_is "$DOMAIN" "$KEY" "$SHORTCUT"; then
   exit 0
 fi
-defaults write "$DOMAIN" "$KEY" -string "$SHORTCUT"
+if ! defaults write "$DOMAIN" "$KEY" -string "$SHORTCUT"; then
+  echo "maccy: macOS refused the write to Maccy's preferences, so ⌃⌥V is not set; give your terminal Full Disk Access (or set ⌃⌥V in Maccy's settings), then run \`chezmoi apply\` again"
+  exit 0
+fi
 
 if ! maccy_running; then
   echo "maccy: shortcut set to ⌃⌥V; it applies when Maccy starts"

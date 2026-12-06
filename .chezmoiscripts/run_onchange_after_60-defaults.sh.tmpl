@@ -301,7 +301,7 @@ else
   echo "defaults: Wallpaper > Colours > Black by hand."
 fi
 
-# --- Dictation -------------------------------------------------------------
+# --- Dictation and Spotlight shortcuts ------------------------------------
 
 # superwhisper does the dictation (run_after_54-superwhisper), and Karabiner
 # turns ⌃⌃ into F19 for it, so Apple's own shortcut never sees ⌃⌃ anyway. It
@@ -317,6 +317,12 @@ fi
 # express, and editing the plist file behind cfprefsd's back loses the
 # change, so the domain goes out through `defaults export`, through plistlib,
 # and back in through `defaults import`.
+#
+# The same edit puts Spotlight on ⌘Space, symbolic hotkey 64 (Show Spotlight
+# search): 49 is the Space key code, 32 its character, 1048576 the Command
+# mask. Alfred used to hold ⌘Space and is gone; a Mac where Alfred took it
+# has 64 switched off. Hotkey 65 (Finder search window, ⌥⌘Space) is left as
+# it is.
 if [ -x "$PYTHON" ]; then
   hotkeys="$(mktemp -d)"
   cat >"$hotkeys/edit.py" <<'PY'
@@ -326,9 +332,15 @@ import sys
 # 262144 is the Control modifier mask. The second parameter is the captured
 # value; it is 2**64 - 262145, which is why plistlib and a binary plist (the
 # format macOS stores it in) are needed to round-trip it.
-ENTRY = {
-    "enabled": False,
-    "value": {"parameters": [262144, 18446744073709289471], "type": "modifier"},
+ENTRIES = {
+    "164": {
+        "enabled": False,
+        "value": {"parameters": [262144, 18446744073709289471], "type": "modifier"},
+    },
+    "64": {
+        "enabled": True,
+        "value": {"parameters": [32, 49, 1048576], "type": "standard"},
+    },
 }
 
 data = plistlib.loads(sys.stdin.buffer.read())
@@ -338,20 +350,22 @@ hotkeys = data.get("AppleSymbolicHotKeys")
 if not isinstance(hotkeys, dict):
     hotkeys = {}
     data["AppleSymbolicHotKeys"] = hotkeys
-hotkeys["164"] = ENTRY
+hotkeys.update(ENTRIES)
 sys.stdout.buffer.write(plistlib.dumps(data, fmt=plistlib.FMT_BINARY))
 PY
   if defaults export com.apple.symbolichotkeys - >"$hotkeys/in.plist" &&
     "$PYTHON" "$hotkeys/edit.py" <"$hotkeys/in.plist" >"$hotkeys/out.plist" &&
     defaults import com.apple.symbolichotkeys - <"$hotkeys/out.plist"; then
     echo "defaults: Apple's dictation shortcut switched off, superwhisper dictates"
+    echo "defaults: Spotlight on ⌘Space"
   else
-    echo "defaults: could not switch Apple's dictation shortcut off; set it to"
-    echo "defaults: Off in System Settings > Keyboard > Dictation > Shortcut."
+    echo "defaults: could not set the dictation and Spotlight shortcuts; in System"
+    echo "defaults: Settings > Keyboard, set Dictation > Shortcut to Off, and under"
+    echo "defaults: Keyboard Shortcuts > Spotlight turn on Show Spotlight search (⌘Space)."
   fi
   rm -rf "$hotkeys"
 else
-  echo "defaults: no $PYTHON, skipping the dictation shortcut"
+  echo "defaults: no $PYTHON, skipping the dictation and Spotlight shortcuts"
 fi
 
 # --- Homerow ---------------------------------------------------------------

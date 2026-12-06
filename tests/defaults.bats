@@ -519,6 +519,13 @@ with open(sys.argv[1], "rb") as f:
   [ "$output" = "{'enabled': False, 'value': {'parameters': [262144, 18446744073709289471], 'type': 'modifier'}}" ]
 }
 
+@test "entry 64 puts Spotlight on ⌘Space" {
+  applied
+  run hotkey 64
+  [ "$status" -eq 0 ]
+  [ "$output" = "{'enabled': True, 'value': {'parameters': [32, 49, 1048576], 'type': 'standard'}}" ]
+}
+
 @test "the other hotkeys of the domain survive the edit" {
   applied
   [ "$status" -eq 0 ]
@@ -532,7 +539,7 @@ with open(sys.argv[1], "rb") as f:
   export DOTFILES_PYTHON="$BATS_TEST_TMPDIR/no-python3"
   apply
   [ "$status" -eq 0 ]
-  [[ "$output" == *'skipping the dictation shortcut'* ]]
+  [[ "$output" == *'skipping the dictation and Spotlight shortcuts'* ]]
   [ ! -f "$IMPORTED" ]
   logged 'killall Finder Dock SystemUIServer TextInputMenuAgent ControlCenter'
 }

@@ -175,6 +175,7 @@ FAKE_APPS='{"apps":[
   refute_says 'Approve Hammerspoon'
   refute_says 'Approve Homerow'
   refute_says 'Approve superwhisper'
+  refute_says 'Approve Maccy'
 
   installed 'Karabiner-Elements.app'
   report false
@@ -198,6 +199,11 @@ FAKE_APPS='{"apps":[
   report false
   says 'Approve superwhisper'
   says 'Microphone'
+  refute_says 'Approve Maccy'
+
+  installed 'Maccy.app'
+  report false
+  says 'Approve Maccy'
 }
 
 @test "an installed Karabiner that has never run is asked to be launched once" {
@@ -348,7 +354,7 @@ FAKE_APPS='{"apps":[
   [ -n "$checklist" ]
   for item in \
     'Karabiner-Elements' 'Hammerspoon' 'Homerow' 'Input Monitoring' 'Accessibility' \
-    'Login Items & Extensions' 'karabiner/karabiner.json' 'superwhisper' 'Microphone' \
+    'Login Items & Extensions' 'karabiner/karabiner.json' 'superwhisper' 'Microphone' 'Maccy' \
     'tracking speed' 'Automatically adjust brightness' 'Azure DevOps' \
     'Self Service Portal' 'brew bundle' 'brew update && brew upgrade' \
     'App Store' 'admin password' \

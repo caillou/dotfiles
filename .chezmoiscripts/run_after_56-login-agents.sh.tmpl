@@ -52,8 +52,9 @@ load_agent() {
 }
 
 load_agent Homerow ch.caillou.homerow 'approve Accessibility when it asks'
-# Maccy is installed by hand on the managed Mac only; .chezmoiignore writes
-# its agent only where the app is, and elsewhere this is a skip.
+# Maccy comes from the Brewfile (or by hand, on the managed Mac); .chezmoiignore
+# writes its agent once the app is there, which is the apply after the
+# install, and until then this is a skip.
 load_agent Maccy ch.caillou.maccy
 # superwhisper is running already: script 54 launched it after writing its
 # settings, so loading the agent opens nothing new. .chezmoiignore writes the

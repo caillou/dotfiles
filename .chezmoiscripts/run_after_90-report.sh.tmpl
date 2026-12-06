@@ -72,6 +72,11 @@ if app_present 'superwhisper.app'; then
   note 'types the text into the app in front.'
 fi
 
+if app_present 'Maccy.app'; then
+  step 'Approve Maccy in System Settings > Privacy & Security: Accessibility.'
+  note 'Maccy asks the first time it pastes; pasting the picked entry needs it.'
+fi
+
 # --- settings only a human can finish --------------------------------------
 
 if ! marked pointer-speed-applied; then

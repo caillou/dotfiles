@@ -68,7 +68,16 @@ refute_brewfile_has() {
     brewfile_has 'cask "font-anonymice-nerd-font"'
     brewfile_has 'cask "homerow"'
     brewfile_has 'cask "superwhisper"'
+    brewfile_has 'cask "azure-cli"'
   done
+}
+
+@test "Maccy is a cask on every Mac but a managed one" {
+  stub_brew
+  packages false
+  brewfile_has 'cask "maccy"'
+  packages true
+  refute_brewfile_has 'cask "maccy"'
 }
 
 @test "a managed machine gets formulae, fonts, Homerow and superwhisper only" {
@@ -78,7 +87,8 @@ refute_brewfile_has() {
   run grep -c '^mas ' "$BREWFILE"
   [ "$output" = 0 ]
   run grep '^cask ' "$BREWFILE"
-  [ "$output" = 'cask "font-ibm-plex-mono"
+  [ "$output" = 'cask "azure-cli"
+cask "font-ibm-plex-mono"
 cask "font-ibm-plex-sans"
 cask "font-anonymice-nerd-font"
 cask "homerow"
@@ -150,6 +160,26 @@ cask "superwhisper"' ]
   installed "Amphetamine.app"
   packages false
   brewfile_has 'mas "Amphetamine", id: 937984704'
+}
+
+@test "a Maccy from the App Store or by hand is left alone" {
+  stub_brew
+  installed "Maccy.app"
+  packages false
+  [ "$status" -eq 0 ]
+  refute_brewfile_has 'cask "maccy"'
+  [[ "$output" == *"leaving Maccy.app alone"* ]]
+  packages true
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"leaving Maccy.app alone"* ]]
+}
+
+@test "a Maccy Homebrew installed stays in the Brewfile" {
+  stub_brew
+  installed "Maccy.app" maccy
+  packages false
+  brewfile_has 'cask "maccy"'
+  [[ "$output" != *"leaving Maccy.app alone"* ]]
 }
 
 # --- running brew bundle ---------------------------------------------------

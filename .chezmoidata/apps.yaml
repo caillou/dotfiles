@@ -15,8 +15,9 @@
 #
 # The list is the classification reviewed with the user, recorded in
 # docs/PRDs/2026-09-10-chezmoi-mac-bootstrap/research-notes.md section 9, in
-# that order. Fonts and Homerow are casks too but live in the Brewfile: they
-# install on every Mac, managed included, since no portal carries them.
+# that order. Fonts, Homerow, superwhisper and Maccy are casks too but live in
+# the Brewfile: they install on every Mac, managed included, since no portal
+# carries them.
 #
 # Homebrew renamed the `handbrake` cask to `handbrake-app`; the new name is
 # used here so the Caskroom check below finds the directory Homebrew creates.
@@ -29,7 +30,6 @@ apps:
   - { kind: cask, name: "firefox", app: "Firefox.app", group: core }
   - { kind: cask, name: "hammerspoon", app: "Hammerspoon.app", group: core }
   - { kind: cask, name: "karabiner-elements", app: "Karabiner-Elements.app", group: core }
-  - { kind: cask, name: "alfred", app: "Alfred 5.app", group: core }
   - { kind: cask, name: "istat-menus", app: "iStat Menus.app", group: core }
   - { kind: cask, name: "the-unarchiver", app: "The Unarchiver.app", group: core }
   - { kind: cask, name: "docker-desktop", app: "Docker.app", group: core }
