@@ -330,7 +330,7 @@ FAKE_APPS='{"apps":[
   says 'signed-out App Store'
 }
 
-# --- the upgrade the apply never runs --------------------------------------
+# --- the upgrade a settled apply never runs-----------------------------------
 
 @test "a machine with Homebrew is told how to upgrade its packages" {
   stub brew
@@ -338,6 +338,8 @@ FAKE_APPS='{"apps":[
   [ "$status" -eq 0 ]
   says 'Upgrade the Homebrew packages'
   says 'brew update && brew upgrade'
+  says 'only when it runs brew'
+  refute_says 'never upgrades'
 }
 
 @test "a machine without Homebrew has nothing to upgrade" {

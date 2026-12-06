@@ -697,9 +697,12 @@ On a managed Mac:
 Every apply, while Homebrew is installed:
 
 - **Upgrade the Homebrew packages** with `brew update && brew upgrade` when you
-  want the latest versions. `brew bundle` installs what the Brewfile names and
-  leaves an installed package at whatever version it has, so the apply never
-  upgrades anything.
+  want the latest versions. The packages script runs `brew bundle` only when
+  the Brewfile changed or its last run failed, and `brew bundle` then upgrades
+  every outdated entry along with installing the missing ones; on a settled
+  Mac the apply upgrades nothing. App Store entries go through `mas`, which
+  needs sudo, so those updates ask for the admin password and fail in an
+  apply without a terminal.
 
 The apply asks for your admin password more than once by design: the sudo
 ticket expires during the long steps, and the display module reads preferences

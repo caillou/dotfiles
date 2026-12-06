@@ -167,7 +167,9 @@ fi
 if has_command "$BREW"; then
   step 'Upgrade the Homebrew packages when you want the latest versions:'
   note 'brew update && brew upgrade'
-  note 'The apply installs what is missing and never upgrades what is there.'
+  note 'The apply upgrades outdated Brewfile entries only when it runs brew'
+  note 'bundle: after the Brewfile changed or its last run failed. App Store'
+  note 'updates then ask for your password, since mas needs sudo.'
 fi
 
 printf '\n'
