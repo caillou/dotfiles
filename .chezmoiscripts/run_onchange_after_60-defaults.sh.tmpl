@@ -387,7 +387,17 @@ fi
 defaults write com.superultra.Homerow non-search-shortcut -string F20
 if [ "$(osascript -e 'application "Homerow" is running' 2>/dev/null)" = true ]; then
   osascript -e 'tell application "Homerow" to quit' >/dev/null 2>&1 || true
-  open -a Homerow
+  # The quit returns before the process is gone, and an open meanwhile fails
+  # with -600, so the launch is retried while the old copy shuts down.
+  tries=0
+  until open -a Homerow 2>/dev/null; do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 10 ]; then
+      echo "defaults: Homerow did not start again; open it by hand"
+      break
+    fi
+    sleep 0.5
+  done
 fi
 
 # --- Power -----------------------------------------------------------------

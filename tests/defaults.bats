@@ -75,7 +75,14 @@ case "$*" in
 *'"Homerow" is running'*) [ -z "${HOMEROW_RUNNING:-}" ] || echo true ;;
 esac
 EOF
-  stub open '$DEFAULTS_LOG' </dev/null
+  stub open '$DEFAULTS_LOG' <<'EOF'
+# OPEN_FAILS_ONCE names a file: the first open creates it and fails, as an
+# open does while the quitting copy of the app is still there.
+if [ -n "${OPEN_FAILS_ONCE:-}" ] && [ ! -f "$OPEN_FAILS_ONCE" ]; then
+  : >"$OPEN_FAILS_ONCE"
+  exit 1
+fi
+EOF
   stub hidutil '$DEFAULTS_LOG' <<'EOF'
 # POINTER_LIVE is the one value hidutil printed up to macOS 26; POINTER_TABLE
 # is the per-device table it prints since macOS 27, verbatim.
@@ -486,6 +493,15 @@ EOF
   [ -n "$launch" ]
   [ "$write" -lt "$quit" ]
   [ "$quit" -lt "$launch" ]
+}
+
+@test "homerow: a launch that fails while the old copy quits is tried again" {
+  export HOMEROW_RUNNING=1
+  export OPEN_FAILS_ONCE="$BATS_TEST_TMPDIR/open-failed"
+  apply
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '^open -a Homerow$' "$LOG")" -eq 2 ]
+  [[ "$output" != *"open it by hand"* ]]
 }
 
 @test "Apple dictation is no longer turned on: superwhisper dictates" {
