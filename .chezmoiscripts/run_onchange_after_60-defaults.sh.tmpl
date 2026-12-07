@@ -221,7 +221,12 @@ defaults write com.apple.WindowManager AppWindowGroupingBehavior -int 1
 
 # --- Dock ------------------------------------------------------------------
 
-defaults write com.apple.dock autohide -bool true
+# The managed Mac keeps the Dock on screen; every other Mac hides it.
+if is_managed; then
+  defaults write com.apple.dock autohide -bool false
+else
+  defaults write com.apple.dock autohide -bool true
+fi
 defaults write com.apple.dock autohide-delay -float 0.5
 defaults write com.apple.dock tilesize -int 16
 defaults write com.apple.dock magnification -bool true

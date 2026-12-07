@@ -577,6 +577,9 @@ bundle is missing from `/Applications` right now. That list is computed live,
 not remembered from an earlier run. Rows that install no app bundle are left
 out, because a portal of apps cannot hand you a binary like ngrok.
 
+The Dock stays on screen on a managed Mac and hides itself on every other
+one: script 60 writes `com.apple.dock autohide` from `is_managed`.
+
 Apps that arrive later are picked up on the next apply. iTerm2, Karabiner and
 Hammerspoon are each gated on being installed, so the sync neither fails nor
 forgets them.

@@ -452,6 +452,15 @@ defaults write com.apple.dock wvous-br-modifier -int 0
 EOF
 }
 
+@test "a managed Mac keeps the Dock on screen" {
+  chezmoi_config true false false
+  render --file "$REPO_ROOT/.chezmoiscripts/run_onchange_after_60-defaults.sh.tmpl" >"$BATS_TEST_TMPDIR/managed.sh"
+  run sh "$BATS_TEST_TMPDIR/managed.sh"
+  [ "$status" -eq 0 ]
+  logged 'defaults write com.apple.dock autohide -bool false'
+  ! logged 'defaults write com.apple.dock autohide -bool true'
+}
+
 @test "what is in the Dock is left to the Dock script" {
   applied
   run grep -E 'persistent-apps|persistent-others' "$LOG"
