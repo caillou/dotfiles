@@ -248,10 +248,17 @@ That lists what is installed but no longer in the list; `--force` actually
 removes it. Nothing automates this, by design. Never edit that copy either, it
 is rewritten on every apply.
 
-Language runtimes are not packages. node and python are pinned in
-`~/.tool-versions`, which asdf reads as the global default. Change the version
-there, commit, apply; the asdf script adds the plugin and installs the version
-but never runs `asdf set`, which would fight the managed file.
+node and python are not packages. They are pinned in `~/.tool-versions`, which
+asdf reads as the global default. Change the version there, commit, apply; the
+asdf script adds the plugin and installs the version but never runs `asdf set`,
+which would fight the managed file.
+
+.NET is a package, the core formula `dotnet@10`: asdf would need a third-party
+plugin for it, and Homebrew has it ready-built. `brew upgrade dotnet@10` gets a
+newer SDK of the same major version. The formula is keg-only, so Homebrew links
+no `dotnet` into its own `bin`. `config.fish`, `.zprofile` and `.bash_profile`
+put the formula's `bin` on `PATH` when it exists. Apps started from the Dock
+read none of the three.
 
 ## Adding a macOS setting
 
@@ -562,6 +569,48 @@ iTerm2 and the pulled plist survives only until iTerm2 quits, when it saves the
 preferences it still holds in memory over the file. When the other Mac may have
 changed iTerm2 settings, pull from another terminal, or quit iTerm2 first.
 
+## Container runtime
+
+[Colima](https://github.com/abiosoft/colima) runs the Docker engine in a Linux
+VM, and `docker` is the command line client. Both are core formulae. Nothing
+starts the VM at login; the tool that needs it does. By hand:
+
+```sh
+colima start --save-config=false
+colima stop
+```
+
+The VM's settings are in `~/.colima/_templates/default.yaml`, here
+`dot_colima/_templates/default.yaml`. "Template" is Colima's word; to chezmoi
+it is a plain file. Colima reads it at a start when the VM has no
+`~/.colima/default/colima.yaml`. chezmoi manages the template and not that
+file, because Colima rewrites `colima.yaml` and deletes it with the VM, and
+never touches the template.
+
+- **Always start with `--save-config=false`.** A start without it saves
+  `colima.yaml`, and from then on Colima ignores the template. To undo it, run
+  `colima stop`, delete `~/.colima/default/colima.yaml` and start again.
+- **Never run `colima restart`.** It skips the template: it stops the VM and
+  then starts from `colima.yaml` alone, which does not exist here. Use
+  `colima stop` and a start.
+
+After an edit and an apply, a stop and a start bring new values for `cpu`,
+`memory`, `rosetta` and `docker` to the VM. `disk` can only grow. `runtime`,
+`arch`, `vmType` and `mountType` are fixed once the VM exists. To change one of
+those, or to recover from a VM that is broken or was first started without the
+template, delete it and start again:
+
+```sh
+colima delete
+colima start --save-config=false
+```
+
+That keeps images and volumes; `colima delete --data` removes them too.
+
+When a Colima upgrade adds keys to its
+[default file](https://github.com/abiosoft/colima/blob/main/embedded/defaults/colima.yaml),
+add them to the template and to the list in `tests/colima.bats`.
+
 ## Managed Macs
 
 `managed` is answered once at init from `profiles status -type enrollment` and
@@ -686,11 +735,20 @@ Once, on a Mac that generated its own ssh key (`ssh-key-generated`):
   prints the key. Once it is pasted, stop the reminder with
   `rm ~/.local/state/dotfiles/ssh-key-generated`.
 
-On an unmanaged Mac whose last package run failed (`packages-status`):
+While `dotnet` is installed and its development certificate is not trusted:
+
+- **Trust the .NET development certificate** with
+  `dotnet dev-certs https --trust`, for https on localhost. It creates the
+  certificate when there is none, and macOS asks for your password. The report
+  looks with `--check`, so the item disappears once the certificate is trusted
+  and comes back when it has expired.
+
+On a Mac whose last package run failed (`packages-status`):
 
 - **Finish the package install.** The report says what `brew bundle` exited
-  with and names the entries still missing, then `chezmoi apply` again. A
-  signed-out App Store is the usual cause: sign in there and re-run.
+  with and names the entries still missing, then `chezmoi apply` again. On an
+  unmanaged Mac a signed-out App Store is the usual cause: sign in there and
+  re-run.
 
 On a managed Mac:
 
@@ -727,6 +785,7 @@ off. After that it does not prompt.
 .downloads-view/           the Python module that writes the Downloads .DS_Store record
 .iterm2/                   iTerm2's preferences folder, loaded and saved in place
 .karabiner/                karabiner.ts source for the keyboard rules
+dot_colima/                the settings of Colima's VM, see Container runtime
 dot_config/private_fish/   fish; `private_` means mode 0700
 dot_config/lazygit/        lazygit's config; its state and PR cache next to it are never managed
 dot_hammerspoon/           init.lua, windows.lua, status-message.lua
@@ -779,8 +838,8 @@ its own temporary tree, so the files run side by side without touching each
 other.
 
 Nothing there touches the machine it runs on: `HOME` and the XDG variables
-point into a temporary tree, and brew, dockutil, asdf, fish and Finder are
-stubs. The same four run on every commit through lefthook, and CI runs them on
+point into a temporary tree, and brew, dockutil, asdf, fish, dotnet and Finder
+are stubs. The same four run on every commit through lefthook, and CI runs them on
 a macOS runner plus a dry-run apply. The pre-commit hook is not something a
 clone carries: it lives in the checkout's `.git`, and chezmoi's built-in git
 creates no hooks folder at all. Script 11 installs it on every apply where it

@@ -1,6 +1,9 @@
 # Read by bash login shells. bash is not a shell anyone works in here; it only
-# has to be able to run Docker's helpers.
+# has to be able to run Docker's helpers and dotnet.
 [ -f "$HOME/.docker/init-bash.sh" ] && source "$HOME/.docker/init-bash.sh"
+
+# dotnet@10 is keg-only: Homebrew installs it and links nothing into its bin.
+[ -d /opt/homebrew/opt/dotnet@10/bin ] && export PATH="/opt/homebrew/opt/dotnet@10/bin:$PATH"
 
 # Docker Desktop writes this block, markers included, into every shell profile
 # that lacks it. With the markers here it should leave the file alone, so

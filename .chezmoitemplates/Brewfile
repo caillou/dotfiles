@@ -51,6 +51,10 @@ cask "azure-cli"
 brew "qrencode"
 brew "smartmontools"
 brew "mactop"
+# Colima runs the Docker engine in a VM, `docker` is the client.
+brew "colima"
+brew "docker"
+brew "dotnet@10"
 
 # Fonts: every Mac, a managed one included. IBM Plex is the editor and
 # terminal face; the Anonymice Nerd Font supplies iTerm2's non-ASCII glyphs.

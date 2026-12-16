@@ -7,6 +7,11 @@
 
 eval $(/opt/homebrew/bin/brew shellenv)
 
+# dotnet@10 is keg-only: Homebrew installs it and links nothing into its bin.
+if test -d /opt/homebrew/opt/dotnet@10/bin
+    set PATH /opt/homebrew/opt/dotnet@10/bin $PATH
+end
+
 set -x LC_ALL en_US.UTF-8
 set -x LC_CTYPE en_US.UTF-8
 set -x LANG en_US.UTF-8
