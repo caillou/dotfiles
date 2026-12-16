@@ -7,7 +7,7 @@
 
 eval $(/opt/homebrew/bin/brew shellenv)
 
-# dotnet@10 is keg-only: Homebrew installs it and links nothing into its bin.
+# dotnet@10 is keg-only: `brew bundle` leaves it out of Homebrew's bin.
 if test -d /opt/homebrew/opt/dotnet@10/bin
     set PATH /opt/homebrew/opt/dotnet@10/bin $PATH
 end

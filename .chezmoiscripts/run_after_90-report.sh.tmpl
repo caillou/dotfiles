@@ -109,12 +109,11 @@ fi
 # --- the certificate for https on localhost --------------------------------
 #
 # `--check` only looks. The first dotnet command on a Mac creates a certificate
-# in the keychain, whatever the command; the second variable keeps the report
-# from doing that.
+# in the keychain; the variable keeps the report from doing that.
 
 DOTNET="${DOTFILES_DOTNET:-${HOMEBREW_PREFIX:-/opt/homebrew}/opt/dotnet@10/bin/dotnet}"
 if has_command "$DOTNET" &&
-  ! DOTNET_NOLOGO=1 DOTNET_GENERATE_ASPNET_CERTIFICATE=false \
+  ! DOTNET_GENERATE_ASPNET_CERTIFICATE=false \
     "$DOTNET" dev-certs https --check --trust >/dev/null 2>&1; then
   step 'Trust the .NET development certificate, for https on localhost:'
   note 'dotnet dev-certs https --trust'

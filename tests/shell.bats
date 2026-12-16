@@ -222,8 +222,9 @@ string join \n $PATH'
   [[ "$output" == *'[ -f "$HOME/.docker/init-bash.sh" ] && source "$HOME/.docker/init-bash.sh"'* ]]
 }
 
-# Catches a PATH line that is missing from one of the three files, or names a
-# folder the keg does not have.
+# Catches a PATH line that is missing from one of the three files, names a
+# folder the keg does not have, or lacks the guard for a Mac without the
+# formula. bash 3.2 does not end a test at a failing [[ ]], hence the returns.
 @test "every login shell finds the keg-only dotnet, once it is installed" {
   local fish shell homebrew="$BATS_TEST_TMPDIR/homebrew"
   fish="$(command -v fish)" || skip "fish is not installed"
@@ -242,8 +243,8 @@ string join \n $PATH'
 
   for shell in "$fish" /bin/zsh /bin/bash; do
     run login "$shell" 'echo $PATH'
-    [[ "$output" == */usr/bin* ]]
-    [[ "$output" != *dotnet@10* ]]
+    [[ "$output" == */usr/bin* ]] || return 1
+    [[ "$output" != *dotnet@10* ]] || return 1
   done
 
   mkdir -p "$homebrew/opt/dotnet@10/bin"

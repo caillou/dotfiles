@@ -255,10 +255,10 @@ which would fight the managed file.
 
 .NET is a package, the core formula `dotnet@10`: asdf would need a third-party
 plugin for it, and Homebrew has it ready-built. `brew upgrade dotnet@10` gets a
-newer SDK of the same major version. The formula is keg-only, so Homebrew links
-no `dotnet` into its own `bin`. `config.fish`, `.zprofile` and `.bash_profile`
-put the formula's `bin` on `PATH` when it exists. Apps started from the Dock
-read none of the three.
+newer SDK of the same major version. The formula is keg-only, and `brew bundle`
+leaves such a formula out of Homebrew's own `bin`. `config.fish`, `.zprofile`
+and `.bash_profile` put the formula's `bin` on `PATH` when it exists. Apps
+started from the Dock read none of the three.
 
 ## Adding a macOS setting
 
@@ -584,8 +584,12 @@ The VM's settings are in `~/.colima/_templates/default.yaml`, here
 `dot_colima/_templates/default.yaml`. "Template" is Colima's word; to chezmoi
 it is a plain file. Colima reads it at a start when the VM has no
 `~/.colima/default/colima.yaml`. chezmoi manages the template and not that
-file, because Colima rewrites `colima.yaml` and deletes it with the VM, and
-never touches the template.
+file, because Colima rewrites `colima.yaml` and deletes it with the VM, while
+no start and no delete touches the template.
+
+amd64 images need Rosetta: `softwareupdate --install-rosetta`. Without it
+Colima prints a warning, starts anyway and emulates them with QEMU, which is
+much slower.
 
 - **Always start with `--save-config=false`.** A start without it saves
   `colima.yaml`, and from then on Colima ignores the template. To undo it, run
@@ -595,9 +599,9 @@ never touches the template.
   `colima stop` and a start.
 
 After an edit and an apply, a stop and a start bring new values for `cpu`,
-`memory`, `rosetta` and `docker` to the VM. `disk` can only grow. `runtime`,
-`arch`, `vmType` and `mountType` are fixed once the VM exists. To change one of
-those, or to recover from a VM that is broken or was first started without the
+`memory`, `rosetta` and `docker` to the VM. `disk` can only grow. `arch`,
+`vmType` and `mountType` are fixed once the VM exists. To change one of those,
+or to recover from a VM that is broken or was first started without the
 template, delete it and start again:
 
 ```sh
@@ -605,7 +609,9 @@ colima delete
 colima start --save-config=false
 ```
 
-That keeps images and volumes; `colima delete --data` removes them too.
+That keeps images and volumes; `colima delete --data` removes them too. A new
+`runtime` needs `--data`, because the kept disk belongs to the old one and the
+start stops with an error.
 
 When a Colima upgrade adds keys to its
 [default file](https://github.com/abiosoft/colima/blob/main/embedded/defaults/colima.yaml),

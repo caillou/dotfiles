@@ -49,7 +49,7 @@ template_json() {
 }
 
 # Catches a refresh from a newer default file that drops this repo's values.
-# Colima starts without an error on every one of those defaults.
+# Colima starts without an error on most of those defaults.
 @test "the template keeps the values that differ from Colima's defaults" {
   diff - <(template_json | jq '{docker, mounts, mountType, rosetta, runtime, sshConfig, vmType,
     bigger: (.cpu > 2 and .memory > 2)}' --sort-keys --compact-output) <<'JSON'

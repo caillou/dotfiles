@@ -314,8 +314,8 @@ EOS
   says "brew bundle check --file $DOTFILES_STATE/Brewfile --verbose"
 }
 
-# Catches the item sliding back into a block for unmanaged Macs, which leaves a
-# failed formula unmentioned on a managed one.
+# Catches the item sitting in a block for unmanaged Macs, which leaves a failed
+# formula unmentioned on a managed one.
 @test "a managed machine gets the failed package run too, without the App Store hint" {
   stub_brew_check 1
   echo 1 >"$DOTFILES_STATE/packages-status"
