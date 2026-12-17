@@ -19,6 +19,11 @@ tests/**
 # cannot drag it in and no apply ever touches it.
 .hammerspoon/Spoons
 .hammerspoon/Spoons/**
+
+# `docker login` writes credentials into this file. The folder around it is
+# managed, and this rule keeps `chezmoi add ~/.docker` from taking the file along.
+.docker/config.json
+
 # Maccy comes from the Brewfile, or from the App Store on a managed Mac, but
 # Maccy is in the Brewfile's core block, but its login agent is written only
 # where the bundle is: the apply that installs it writes the files before the
