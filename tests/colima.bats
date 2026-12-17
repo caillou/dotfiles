@@ -57,8 +57,8 @@ template_json() {
 JSON
 }
 
-# Catches an `exact_` folder or a `chezmoi add ~/.docker`: the login in
-# config.json and the plugins other tools link belong to this Mac.
+# Catches an `exact_` folder: the login in config.json and the plugins other
+# tools link belong to this Mac.
 @test "the buildx link replaces Docker Desktop's and nothing else in ~/.docker" {
   local plugins="$HOME/.docker/cli-plugins"
   mkdir -p "$plugins"
