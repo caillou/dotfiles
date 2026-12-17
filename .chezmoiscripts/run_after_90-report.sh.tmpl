@@ -111,7 +111,7 @@ fi
 # `--check` only looks. The first dotnet command on a Mac creates a certificate
 # in the keychain; the variable keeps the report from doing that.
 
-DOTNET="${DOTFILES_DOTNET:-${HOMEBREW_PREFIX:-/opt/homebrew}/opt/dotnet@10/bin/dotnet}"
+DOTNET="${DOTFILES_DOTNET:-dotnet}"
 if has_command "$DOTNET" &&
   ! DOTNET_GENERATE_ASPNET_CERTIFICATE=false \
     "$DOTNET" dev-certs https --check --trust >/dev/null 2>&1; then
@@ -146,7 +146,8 @@ if [ -n "$packages_status" ] && [ "$packages_status" != 0 ]; then
       done
   fi
 {{- if .managed }}
-  note "Run \`chezmoi apply\` again: it repeats brew bundle and shows its errors."
+  note "Run \`chezmoi apply\` again in a terminal: it repeats brew bundle, shows"
+  note 'its errors, and the .NET SDK can ask for your password.'
 {{- else }}
   note 'A signed-out App Store is the usual cause: open the App Store, sign in,'
   note "then run \`chezmoi apply\` again."
@@ -189,7 +190,7 @@ if has_command "$BREW"; then
   note 'brew update && brew upgrade'
   note 'The apply upgrades outdated Brewfile entries only when it runs brew'
   note 'bundle: after the Brewfile changed or its last run failed. App Store'
-  note 'updates then ask for your password, since mas needs sudo.'
+  note 'updates and the .NET SDK then ask for your password.'
 fi
 
 printf '\n'

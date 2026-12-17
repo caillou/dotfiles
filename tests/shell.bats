@@ -222,40 +222,6 @@ string join \n $PATH'
   [[ "$output" == *'[ -f "$HOME/.docker/init-bash.sh" ] && source "$HOME/.docker/init-bash.sh"'* ]]
 }
 
-# Catches a PATH line that is missing from one of the three files, names a
-# folder the keg does not have, or lacks the guard for a Mac without the
-# formula. bash 3.2 does not end a test at a failing [[ ]], hence the returns.
-@test "every login shell finds the keg-only dotnet, once it is installed" {
-  local fish shell homebrew="$BATS_TEST_TMPDIR/homebrew"
-  fish="$(command -v fish)" || skip "fish is not installed"
-  apply_shell_files
-  # The same files, with a Homebrew the test can install into.
-  sed -i '' "s#/opt/homebrew#$homebrew#g" \
-    "$DEST/.config/fish/config.fish" "$DEST/.zprofile" "$DEST/.bash_profile"
-  mkdir -p "$homebrew/bin"
-  printf '#!/bin/sh\n[ "$1" = shellenv ] || echo "%s"\n' "$homebrew" >"$homebrew/bin/brew"
-  chmod +x "$homebrew/bin/brew"
-
-  login() {
-    env -i HOME="$DEST" ZDOTDIR="$DEST" XDG_CONFIG_HOME="$DEST/.config" \
-      PATH=/usr/bin:/bin TERM=dumb "$1" -l -c "$2"
-  }
-
-  for shell in "$fish" /bin/zsh /bin/bash; do
-    run login "$shell" 'echo $PATH'
-    [[ "$output" == */usr/bin* ]] || return 1
-    [[ "$output" != *dotnet@10* ]] || return 1
-  done
-
-  mkdir -p "$homebrew/opt/dotnet@10/bin"
-  printf '#!/bin/sh\n' >"$homebrew/opt/dotnet@10/bin/dotnet"
-  chmod +x "$homebrew/opt/dotnet@10/bin/dotnet"
-  for shell in "$fish" /bin/zsh /bin/bash; do
-    run login "$shell" 'command -v dotnet'
-    [ "$output" = "$homebrew/opt/dotnet@10/bin/dotnet" ]
-  done
-}
-
 @test "the readline config keeps option-arrow word movement" {
   run cat "$REPO_ROOT/dot_inputrc"
   [[ "$output" == *'"\e\e[C": forward-word'* ]]

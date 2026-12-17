@@ -5,10 +5,11 @@
 # runs `brew bundle` on the result, which it leaves in the state directory.
 # Edit this file, not the generated copy, then `chezmoi apply`.
 #
-# Formulae, fonts, Homerow and superwhisper install on every Mac, a managed
-# one included; Maccy on every Mac but a managed one. Desktop
-# casks and App Store apps are data, not template lines, because the script
-# has to skip the ones that are already in /Applications without Homebrew.
+# Formulae, fonts, Homerow, superwhisper, the Azure CLI and the .NET SDK
+# install on every Mac, a managed one included; Maccy on every Mac but a
+# managed one. Desktop casks and App Store apps are data, not template lines,
+# because the script has to skip the ones that are already in /Applications
+# without Homebrew.
 #
 # The list is the classification in
 # docs/PRDs/2026-09-10-chezmoi-mac-bootstrap/research-notes.md section 9.
@@ -48,13 +49,16 @@ brew "worktrunk"
 brew "lefthook"
 # The Azure CLI is a cask now; Homebrew dropped the formula.
 cask "azure-cli"
+# The .NET SDK as Microsoft builds it. Homebrew compiles the formula dotnet@10
+# from source, and its ASP.NET Core lacks public classes, IISServerOptions for
+# one: https://github.com/Homebrew/homebrew-core/issues/278754
+cask "dotnet-sdk@10"
 brew "qrencode"
 brew "smartmontools"
 brew "mactop"
 # Colima runs the Docker engine in a VM, `docker` is the client.
 brew "colima"
 brew "docker"
-brew "dotnet@10"
 
 # Fonts: every Mac, a managed one included. IBM Plex is the editor and
 # terminal face; the Anonymice Nerd Font supplies iTerm2's non-ASCII glyphs.

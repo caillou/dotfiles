@@ -196,13 +196,13 @@ back from the rendered copy.
 
 ## Adding a package
 
-Formulae, taps, fonts, Homerow, superwhisper and Maccy live in
+Formulae, taps, fonts and a few other casks live in
 `.chezmoitemplates/Brewfile`, in a core block and two blocks guarded by the
-`personal` and `embedded` flags. Fonts, Homerow and superwhisper are casks but
-belong in the Brewfile because they install on every Mac, a managed one
-included: no portal carries them. Maccy installs on every Mac but a managed
-one, which has it from the App Store on the company's licence, and alone gets
-the hand-install check described below.
+`personal` and `embedded` flags. Fonts, Homerow, superwhisper, the Azure CLI
+and the .NET SDK are casks but belong in the Brewfile because they install on
+every Mac, a managed one included: no portal carries them. Maccy installs on
+every Mac but a managed one, which has it from the App Store on the company's
+licence, and alone gets the hand-install check described below.
 
 Either order works:
 
@@ -253,12 +253,18 @@ asdf reads as the global default. Change the version there, commit, apply; the
 asdf script adds the plugin and installs the version but never runs `asdf set`,
 which would fight the managed file.
 
-.NET is a package, the core formula `dotnet@10`: asdf would need a third-party
-plugin for it, and Homebrew has it ready-built. `brew upgrade dotnet@10` gets a
-newer SDK of the same major version. The formula is keg-only, and `brew bundle`
-leaves such a formula out of Homebrew's own `bin`. `config.fish`, `.zprofile`
-and `.bash_profile` put the formula's `bin` on `PATH` when it exists. Apps
-started from the Dock read none of the three.
+.NET is a package, the cask `dotnet-sdk@10`, which runs Microsoft's own
+installer. It asks for the admin password at the install and at every upgrade,
+and both fail in an apply without a terminal. The cask brings `dotnet-sdk`
+along, the newest .NET, which links `dotnet` into Homebrew's `bin`. Both SDKs
+sit side by side under `/usr/local/share/dotnet`: the `global.json` of a repo
+picks one, and without it the newest runs.
+
+The formula `dotnet@10` is no substitute. Homebrew compiles it from source, and
+its ASP.NET Core lacks public classes such as `IISServerOptions`, which
+Homebrew calls
+[an expected limitation](https://github.com/Homebrew/homebrew-core/issues/278754).
+On a Mac that has the formula, remove it with `brew uninstall dotnet@10`.
 
 ## Adding a macOS setting
 
@@ -624,13 +630,14 @@ stored in `~/.config/chezmoi/chezmoi.toml`. No script re-detects it, so
 correcting a wrong guess means editing `managed = true` or `managed = false`
 there and applying again.
 
-On a managed Mac the apply installs formulae, fonts, Homerow and superwhisper
-and nothing else. Casks and App Store apps are never appended to the Brewfile, so Homebrew
-cannot fight the employer's software distribution. Instead the report at the end lists the
-apps from `.chezmoidata/apps.yaml`, in the groups this machine enabled, whose
-bundle is missing from `/Applications` right now. That list is computed live,
-not remembered from an earlier run. Rows that install no app bundle are left
-out, because a portal of apps cannot hand you a binary like ngrok.
+On a managed Mac the apply installs formulae, fonts, Homerow, superwhisper, the
+Azure CLI and the .NET SDK and nothing else. Casks and App Store apps are never
+appended to the Brewfile, so Homebrew cannot fight the employer's software
+distribution. Instead the report at the end lists the apps from
+`.chezmoidata/apps.yaml`, in the groups this machine enabled, whose bundle is
+missing from `/Applications` right now. That list is computed live, not
+remembered from an earlier run. Rows that install no app bundle are left out,
+because a portal of apps cannot hand you a binary like ngrok.
 
 The Dock stays on screen on a managed Mac and hides itself on every other
 one: script 60 writes `com.apple.dock autohide` from `is_managed`.
@@ -767,9 +774,9 @@ Every apply, while Homebrew is installed:
   want the latest versions. The packages script runs `brew bundle` only when
   the Brewfile changed or its last run failed, and `brew bundle` then upgrades
   every outdated entry along with installing the missing ones; on a settled
-  Mac the apply upgrades nothing. App Store entries go through `mas`, which
-  needs sudo, so those updates ask for the admin password and fail in an
-  apply without a terminal.
+  Mac the apply upgrades nothing. `mas`, which installs the App Store entries,
+  and the .NET SDK's installer need sudo, so those updates ask for the admin
+  password and fail in an apply without a terminal.
 
 The apply asks for your admin password more than once by design: the sudo
 ticket expires during the long steps, and the display module reads preferences
@@ -785,7 +792,7 @@ off. After that it does not prompt.
 .chezmoidata/handlers.yaml the default app per file type, see File handlers
 .chezmoidata/superwhisper.yaml superwhisper's word list and its model, see superwhisper
 .chezmoiremove             home-directory files a past commit wrote and later dropped
-.chezmoitemplates/Brewfile formulae, taps, fonts, Homerow, superwhisper and Maccy
+.chezmoitemplates/Brewfile formulae, taps, fonts and the casks that are not in apps.yaml
 .chezmoitemplates/facts.sh shared script preamble: environment, predicates, markers
 .chezmoiscripts/           everything the apply runs, see below
 .downloads-view/           the Python module that writes the Downloads .DS_Store record

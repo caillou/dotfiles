@@ -63,7 +63,7 @@ stub_brew_check() {
   echo "Warning: unrelated noise brew puts on stderr"
   echo "brew bundle can't satisfy your Brewfile's dependencies."
   echo "→ Cask obsidian needs to be installed or updated."
-  echo "→ Formula dotnet@10 needs to be installed or updated."
+  echo "→ Formula colima needs to be installed or updated."
   echo "→ App Store app Keynote needs to be installed or updated."
   echo "→ Tap homebrew/cask-versions needs to be tapped."
   echo "Satisfy missing dependencies with brew bundle install."
@@ -322,7 +322,7 @@ EOS
   report true
   [ "$status" -eq 0 ]
   says 'brew bundle exited 1'
-  says '- Formula dotnet@10'
+  says '- Formula colima'
   says 'chezmoi apply'
   refute_says 'signed-out App Store'
 }

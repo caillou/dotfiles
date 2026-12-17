@@ -65,7 +65,6 @@ refute_brewfile_has() {
     brewfile_has 'brew "mactop"'
     brewfile_has 'brew "colima"'
     brewfile_has 'brew "docker"'
-    brewfile_has 'brew "dotnet@10"'
     brewfile_has 'cask "font-ibm-plex-mono"'
     brewfile_has 'cask "font-ibm-plex-sans"'
     brewfile_has 'cask "font-anonymice-nerd-font"'
@@ -83,7 +82,7 @@ refute_brewfile_has() {
   refute_brewfile_has 'cask "maccy"'
 }
 
-@test "a managed machine gets formulae, fonts, Homerow and superwhisper only" {
+@test "a managed machine gets the Brewfile's own casks and no other app" {
   stub_brew
   packages true true true
   [ "$status" -eq 0 ]
@@ -91,6 +90,7 @@ refute_brewfile_has() {
   [ "$output" = 0 ]
   run grep '^cask ' "$BREWFILE"
   [ "$output" = 'cask "azure-cli"
+cask "dotnet-sdk@10"
 cask "font-ibm-plex-mono"
 cask "font-ibm-plex-sans"
 cask "font-anonymice-nerd-font"
