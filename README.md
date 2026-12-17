@@ -578,8 +578,9 @@ changed iTerm2 settings, pull from another terminal, or quit iTerm2 first.
 ## Container runtime
 
 [Colima](https://github.com/abiosoft/colima) runs the Docker engine in a Linux
-VM, and `docker` is the command line client. Both are core formulae. Nothing
-starts the VM at login; the tool that needs it does. By hand:
+VM, and `docker` is the command line client. Both are core formulae, and so is
+`docker-buildx`, the client's plugin for `docker build`. Nothing starts the VM
+at login; the tool that needs it does. By hand:
 
 ```sh
 colima start --save-config=false
@@ -618,6 +619,15 @@ colima start --save-config=false
 That keeps images and volumes; `colima delete --data` removes them too. A new
 `runtime` needs `--data`, because the kept disk belongs to the old one and the
 start stops with an error.
+
+Without `docker-buildx`, `docker build` refuses options such as `--progress`.
+docker looks for plugins in `~/.docker/cli-plugins`, so chezmoi writes a link to
+the formula's binary there. The formula suggests a line in
+`~/.docker/config.json` instead, but `docker login` rewrites that file. Docker
+Desktop keeps a link of the same name. The first apply replaces it without a
+question. When Docker Desktop has put its own back, the next apply stops at
+"docker-buildx has changed since chezmoi last wrote it"; answer "overwrite", or
+run `chezmoi apply --force ~/.docker/cli-plugins/docker-buildx`.
 
 When a Colima upgrade adds keys to its
 [default file](https://github.com/abiosoft/colima/blob/main/embedded/defaults/colima.yaml),
@@ -759,9 +769,10 @@ While `dotnet` is installed and its development certificate is not trusted:
 On a Mac whose last package run failed (`packages-status`):
 
 - **Finish the package install.** The report says what `brew bundle` exited
-  with and names the entries still missing, then `chezmoi apply` again. On an
-  unmanaged Mac a signed-out App Store is the usual cause: sign in there and
-  re-run.
+  with and names the entries still missing. Run `chezmoi apply` again in a
+  terminal, where the .NET SDK's installer can ask for the admin password. On
+  an unmanaged Mac a signed-out App Store is the usual cause when an App Store
+  app is missing: sign in there first.
 
 On a managed Mac:
 
@@ -803,6 +814,7 @@ dot_config/private_fish/   fish; `private_` means mode 0700
 dot_config/lazygit/        lazygit's config; its state and PR cache next to it are never managed
 dot_hammerspoon/           init.lua, windows.lua, status-message.lua
 dot_local/                 the `code` symlink and the folders the `hs` installer needs
+private_dot_docker/        the link that gives docker its buildx plugin, see Container runtime
 private_Library/           the launch agents that start Homerow, Maccy and superwhisper at login
 dot_*                      the rest of the home directory, `dot_` standing in for the leading dot
 docs/PRDs/                 the PRD and the research behind all of this

@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 #
-# Colima's settings: which file under ~/.colima chezmoi owns, and what Colima
-# finds in it. Colima itself never runs here.
+# The container runtime's files: which one under ~/.colima chezmoi owns, what
+# Colima finds in it, and docker's plugin link. Neither of the two runs here.
 
 setup() {
   load helpers
@@ -55,4 +55,21 @@ template_json() {
     bigger: (.cpu > 2 and .memory > 2)}' --sort-keys --compact-output) <<'JSON'
 {"bigger":true,"docker":{"features":{"buildkit":true,"containerd-snapshotter":false}},"mountType":"virtiofs","mounts":[],"rosetta":true,"runtime":"docker","sshConfig":false,"vmType":"vz"}
 JSON
+}
+
+# Catches an `exact_` folder or a `chezmoi add ~/.docker`: the login in
+# config.json and the plugins other tools link belong to this Mac.
+@test "the buildx link replaces Docker Desktop's and nothing else in ~/.docker" {
+  local plugins="$HOME/.docker/cli-plugins"
+  mkdir -p "$plugins"
+  echo '{"auths":{}}' >"$HOME/.docker/config.json"
+  ln -s /Applications/Docker.app/buildx "$plugins/docker-buildx"
+  ln -s /Applications/Docker.app/scout "$plugins/docker-scout"
+
+  run chezmoi --config "$CHEZMOI_CONFIG" --source "$REPO_ROOT" \
+    --destination "$HOME" apply --exclude scripts "$HOME/.docker" </dev/null
+  [ "$status" -eq 0 ]
+  [ "$(readlink "$plugins/docker-buildx")" = /opt/homebrew/opt/docker-buildx/bin/docker-buildx ]
+  [ "$(readlink "$plugins/docker-scout")" = /Applications/Docker.app/scout ]
+  [ "$(cat "$HOME/.docker/config.json")" = '{"auths":{}}' ]
 }

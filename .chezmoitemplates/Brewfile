@@ -56,9 +56,12 @@ cask "dotnet-sdk@10"
 brew "qrencode"
 brew "smartmontools"
 brew "mactop"
-# Colima runs the Docker engine in a VM, `docker` is the client.
+# Colima runs the Docker engine in a VM, `docker` is the client, docker-buildx
+# the client's plugin for `docker build`. A link in ~/.docker/cli-plugins makes
+# docker find it.
 brew "colima"
 brew "docker"
+brew "docker-buildx"
 
 # Fonts: every Mac, a managed one included. IBM Plex is the editor and
 # terminal face; the Anonymice Nerd Font supplies iTerm2's non-ASCII glyphs.

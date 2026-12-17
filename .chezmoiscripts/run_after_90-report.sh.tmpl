@@ -145,12 +145,11 @@ if [ -n "$packages_status" ] && [ "$packages_status" != 0 ]; then
         note "- $entry"
       done
   fi
-{{- if .managed }}
   note "Run \`chezmoi apply\` again in a terminal: it repeats brew bundle, shows"
   note 'its errors, and the .NET SDK can ask for your password.'
-{{- else }}
-  note 'A signed-out App Store is the usual cause: open the App Store, sign in,'
-  note "then run \`chezmoi apply\` again."
+{{- if not .managed }}
+  note 'A signed-out App Store is the usual cause when an App Store app is'
+  note 'missing: open the App Store and sign in first.'
 {{- end }}
 fi
 {{ if .managed }}

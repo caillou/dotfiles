@@ -309,6 +309,7 @@ EOS
   # A tap is a realistic miss -- the Brewfile carries `tap` lines -- and it is
   # the shape that proves the suffix is not pinned to "installed or updated".
   says '- Tap homebrew/cask-versions'
+  says 'again in a terminal'
   says 'signed-out App Store'
   run cat "$BATS_TEST_TMPDIR/brew.log"
   says "brew bundle check --file $DOTFILES_STATE/Brewfile --verbose"
@@ -323,7 +324,7 @@ EOS
   [ "$status" -eq 0 ]
   says 'brew bundle exited 1'
   says '- Formula colima'
-  says 'chezmoi apply'
+  says 'again in a terminal'
   refute_says 'signed-out App Store'
 }
 

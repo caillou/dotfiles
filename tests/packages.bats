@@ -65,12 +65,14 @@ refute_brewfile_has() {
     brewfile_has 'brew "mactop"'
     brewfile_has 'brew "colima"'
     brewfile_has 'brew "docker"'
+    brewfile_has 'brew "docker-buildx"'
     brewfile_has 'cask "font-ibm-plex-mono"'
     brewfile_has 'cask "font-ibm-plex-sans"'
     brewfile_has 'cask "font-anonymice-nerd-font"'
     brewfile_has 'cask "homerow"'
     brewfile_has 'cask "superwhisper"'
     brewfile_has 'cask "azure-cli"'
+    brewfile_has 'cask "dotnet-sdk@10"'
   done
 }
 
