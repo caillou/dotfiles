@@ -3,9 +3,9 @@
 # Manual-steps report: which items the checklist carries for a given machine.
 #
 # Nothing here touches this Mac. Applications and the state directory are
-# temporary directories the tests fill in themselves, `brew` is a stub, and
-# HOME and every XDG variable point into the test's own tree, so the report
-# cannot read a real marker or a real app.
+# temporary directories the tests fill in themselves, `brew` and `dotnet` are
+# stubs, and HOME and every XDG variable point into the test's own tree, so the
+# report cannot read a real marker or a real app.
 
 setup() {
   load helpers
@@ -14,6 +14,7 @@ setup() {
   export DOTFILES_STATE="$BATS_TEST_TMPDIR/state"
   export DOTFILES_APPLICATIONS="$BATS_TEST_TMPDIR/Applications"
   export DOTFILES_BREW="$BATS_TEST_TMPDIR/bin/brew"
+  export DOTFILES_DOTNET="$BATS_TEST_TMPDIR/bin/dotnet"
   mkdir -p "$DOTFILES_STATE" "$DOTFILES_APPLICATIONS"
 
   REPORT="$REPO_ROOT/.chezmoiscripts/run_after_90-report.sh.tmpl"
@@ -48,7 +49,7 @@ installed() {
   mkdir -p "$DOTFILES_APPLICATIONS/$1"
 }
 
-# stub_brew_check <exit code>  -> a brew whose `bundle check` names three entries
+# stub_brew_check <exit code>  -> a brew whose `bundle check` names four entries
 #
 # The stream layout is the contract under test. Real `brew bundle check`
 # (Homebrew 6.0.22) writes its entire failure report -- headline, every `→`
@@ -61,7 +62,8 @@ stub_brew_check() {
 {
   echo "Warning: unrelated noise brew puts on stderr"
   echo "brew bundle can't satisfy your Brewfile's dependencies."
-  echo "→ Cask docker-desktop needs to be installed or updated."
+  echo "→ Cask obsidian needs to be installed or updated."
+  echo "→ Formula colima needs to be installed or updated."
   echo "→ App Store app Keynote needs to be installed or updated."
   echo "→ Tap homebrew/cask-versions needs to be tapped."
   echo "Satisfy missing dependencies with brew bundle install."
@@ -113,15 +115,6 @@ FAKE_APPS='{"apps":[
   run render_apps false false "$FAKE_APPS"
   refute_says 'Self Service Portal'
   refute_says 'want_app'
-}
-
-@test "the package-failure branch is rendered only for an unmanaged machine" {
-  # `marker_value packages-status` is named in the shared preamble's comments
-  # too, so the branch is recognised by the line only it carries.
-  run render_apps false false "$FAKE_APPS"
-  says 'brew bundle exited'
-  run render_apps true false "$FAKE_APPS"
-  refute_says 'brew bundle exited'
 }
 
 # --- the apps to request ---------------------------------------------------
@@ -271,6 +264,27 @@ FAKE_APPS='{"apps":[
   says 'Key file missing'
 }
 
+# --- the certificate for https on localhost --------------------------------
+
+# Catches a check that creates or trusts a certificate itself, and an item that
+# stays after the certificate is trusted.
+@test "the development certificate is listed until it is trusted" {
+  report true
+  refute_says 'dev-certs'
+
+  stub dotnet "$BATS_TEST_TMPDIR/dotnet.log" 7 <<'EOS'
+[ "$DOTNET_GENERATE_ASPNET_CERTIFICATE" = false ] || echo 'created a certificate' >>"$0.created"
+EOS
+  report true
+  says 'dotnet dev-certs https --trust'
+  [ "$(cat "$BATS_TEST_TMPDIR/dotnet.log")" = 'dotnet dev-certs https --check --trust' ]
+  [ ! -f "$DOTFILES_DOTNET.created" ]
+
+  stub dotnet </dev/null
+  report true
+  refute_says 'dev-certs'
+}
+
 # --- packages that did not install -----------------------------------------
 
 @test "a clean package run is not on the checklist" {
@@ -290,14 +304,28 @@ FAKE_APPS='{"apps":[
   report false
   [ "$status" -eq 0 ]
   says 'brew bundle exited 1'
-  says '- Cask docker-desktop'
+  says '- Cask obsidian'
   says '- App Store app Keynote'
   # A tap is a realistic miss -- the Brewfile carries `tap` lines -- and it is
   # the shape that proves the suffix is not pinned to "installed or updated".
   says '- Tap homebrew/cask-versions'
+  says 'again in a terminal'
   says 'signed-out App Store'
   run cat "$BATS_TEST_TMPDIR/brew.log"
   says "brew bundle check --file $DOTFILES_STATE/Brewfile --verbose"
+}
+
+# Catches the item sitting in a block for unmanaged Macs, which leaves a failed
+# formula unmentioned on a managed one.
+@test "a managed machine gets the failed package run too, without the App Store hint" {
+  stub_brew_check 1
+  echo 1 >"$DOTFILES_STATE/packages-status"
+  report true
+  [ "$status" -eq 0 ]
+  says 'brew bundle exited 1'
+  says '- Formula colima'
+  says 'again in a terminal'
+  refute_says 'signed-out App Store'
 }
 
 @test "brew's headline, footer and stray warnings are not read as entries" {
@@ -313,12 +341,12 @@ FAKE_APPS='{"apps":[
   stub_brew_check 1
   echo 2 >"$DOTFILES_STATE/packages-status"
   report false
-  says '- Cask docker-desktop'
+  says '- Cask obsidian'
 
   stub brew
   report false
   says 'brew bundle exited 2'
-  refute_says '- Cask docker-desktop'
+  refute_says '- Cask obsidian'
 }
 
 @test "a machine without Homebrew still gets the advice, without the entries" {
@@ -359,6 +387,7 @@ FAKE_APPS='{"apps":[
     'Login Items & Extensions' 'karabiner/karabiner.json' 'superwhisper' 'Microphone' 'Maccy' \
     'tracking speed' 'Automatically adjust brightness' 'Azure DevOps' \
     'Self Service Portal' 'brew bundle' 'brew update && brew upgrade' \
+    'dotnet dev-certs https --trust' \
     'App Store' 'admin password' \
     'ssh-key-generated' 'pointer-speed-applied' 'auto-brightness-applied' \
     'packages-status'; do

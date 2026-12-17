@@ -105,7 +105,22 @@ if marked ssh-key-generated; then
   note 'Once it is pasted, this reminder goes away with:'
   note "rm $STATE/ssh-key-generated"
 fi
-{{ if not .managed }}
+
+# --- the certificate for https on localhost --------------------------------
+#
+# `--check` only looks. The first dotnet command on a Mac creates a certificate
+# in the keychain; the variable keeps the report from doing that.
+
+DOTNET="${DOTFILES_DOTNET:-dotnet}"
+if has_command "$DOTNET" &&
+  ! DOTNET_GENERATE_ASPNET_CERTIFICATE=false \
+    "$DOTNET" dev-certs https --check --trust >/dev/null 2>&1; then
+  step 'Trust the .NET development certificate, for https on localhost:'
+  note 'dotnet dev-certs https --trust'
+  note 'It creates the certificate when there is none. macOS asks for your'
+  note 'password.'
+fi
+
 # --- packages that did not install -----------------------------------------
 
 packages_status="$(marker_value packages-status)"
@@ -114,7 +129,8 @@ if [ -n "$packages_status" ] && [ "$packages_status" != 0 ]; then
   # `brew bundle` keeps no log of its run, so what is still missing is worked
   # out now from the Brewfile it ran with. Nothing here is fetched -- the check
   # compares the Brewfile against what is installed -- but it pays for a Ruby
-  # start-up and an `mas list`, so it is on the failure path only.
+  # start-up and, with App Store entries, an `mas list`, so it is on the
+  # failure path only.
   #
   # `brew bundle check` writes its whole report to stderr and leaves stdout
   # empty, so the streams are merged. sed keeps the entry lines and drops
@@ -129,10 +145,14 @@ if [ -n "$packages_status" ] && [ "$packages_status" != 0 ]; then
         note "- $entry"
       done
   fi
-  note 'A signed-out App Store is the usual cause: open the App Store, sign in,'
-  note "then run \`chezmoi apply\` again."
+  note "Run \`chezmoi apply\` again in a terminal: it repeats brew bundle, shows"
+  note 'its errors, and the .NET SDK can ask for your password.'
+{{- if not .managed }}
+  note 'A signed-out App Store is the usual cause when an App Store app is'
+  note 'missing: open the App Store and sign in first.'
+{{- end }}
 fi
-{{ else }}
+{{ if .managed }}
 # --- apps the employer has to hand out -------------------------------------
 #
 # Casks and App Store apps are never installed on a managed Mac, so the list to
@@ -169,7 +189,7 @@ if has_command "$BREW"; then
   note 'brew update && brew upgrade'
   note 'The apply upgrades outdated Brewfile entries only when it runs brew'
   note 'bundle: after the Brewfile changed or its last run failed. App Store'
-  note 'updates then ask for your password, since mas needs sudo.'
+  note 'updates and the .NET SDK then ask for your password.'
 fi
 
 printf '\n'

@@ -196,13 +196,13 @@ back from the rendered copy.
 
 ## Adding a package
 
-Formulae, taps, fonts, Homerow, superwhisper and Maccy live in
+Formulae, taps, fonts and a few other casks live in
 `.chezmoitemplates/Brewfile`, in a core block and two blocks guarded by the
-`personal` and `embedded` flags. Fonts, Homerow and superwhisper are casks but
-belong in the Brewfile because they install on every Mac, a managed one
-included: no portal carries them. Maccy installs on every Mac but a managed
-one, which has it from the App Store on the company's licence, and alone gets
-the hand-install check described below.
+`personal` and `embedded` flags. Fonts, Homerow, superwhisper, the Azure CLI
+and the .NET SDK are casks but belong in the Brewfile because they install on
+every Mac, a managed one included: no portal carries them. Maccy installs on
+every Mac but a managed one, which has it from the App Store on the company's
+licence, and alone gets the hand-install check described below.
 
 Either order works:
 
@@ -248,10 +248,23 @@ That lists what is installed but no longer in the list; `--force` actually
 removes it. Nothing automates this, by design. Never edit that copy either, it
 is rewritten on every apply.
 
-Language runtimes are not packages. node and python are pinned in
-`~/.tool-versions`, which asdf reads as the global default. Change the version
-there, commit, apply; the asdf script adds the plugin and installs the version
-but never runs `asdf set`, which would fight the managed file.
+node and python are not packages. They are pinned in `~/.tool-versions`, which
+asdf reads as the global default. Change the version there, commit, apply; the
+asdf script adds the plugin and installs the version but never runs `asdf set`,
+which would fight the managed file.
+
+.NET is a package, the cask `dotnet-sdk@10`, which runs Microsoft's own
+installer. It asks for the admin password at the install and at every upgrade,
+and both fail in an apply without a terminal. The cask brings `dotnet-sdk`
+along, the newest .NET, which links `dotnet` into Homebrew's `bin`. Both SDKs
+sit side by side under `/usr/local/share/dotnet`: the `global.json` of a repo
+picks one, and without it the newest runs.
+
+The formula `dotnet@10` is no substitute. Homebrew compiles it from source, and
+its ASP.NET Core lacks public classes such as `IISServerOptions`, which
+Homebrew calls
+[an expected limitation](https://github.com/Homebrew/homebrew-core/issues/278754).
+On a Mac that has the formula, remove it with `brew uninstall dotnet@10`.
 
 ## Adding a macOS setting
 
@@ -562,6 +575,64 @@ iTerm2 and the pulled plist survives only until iTerm2 quits, when it saves the
 preferences it still holds in memory over the file. When the other Mac may have
 changed iTerm2 settings, pull from another terminal, or quit iTerm2 first.
 
+## Container runtime
+
+[Colima](https://github.com/abiosoft/colima) runs the Docker engine in a Linux
+VM, and `docker` is the command line client. Both are core formulae, and so is
+`docker-buildx`, the client's plugin for `docker build`. Nothing starts the VM
+at login; the tool that needs it does. By hand:
+
+```sh
+colima start --save-config=false
+colima stop
+```
+
+The VM's settings are in `~/.colima/_templates/default.yaml`, here
+`dot_colima/_templates/default.yaml`. "Template" is Colima's word; to chezmoi
+it is a plain file. Colima reads it at a start when the VM has no
+`~/.colima/default/colima.yaml`. chezmoi manages the template and not that
+file, because Colima rewrites `colima.yaml` and deletes it with the VM, while
+no start and no delete touches the template.
+
+amd64 images need Rosetta: `softwareupdate --install-rosetta`. Without it
+Colima prints a warning, starts anyway and emulates them with QEMU, which is
+much slower.
+
+- **Always start with `--save-config=false`.** A start without it saves
+  `colima.yaml`, and from then on Colima ignores the template. To undo it, run
+  `colima stop`, delete `~/.colima/default/colima.yaml` and start again.
+- **Never run `colima restart`.** It skips the template: it stops the VM and
+  then starts from `colima.yaml` alone, which does not exist here. Use
+  `colima stop` and a start.
+
+After an edit and an apply, a stop and a start bring new values for `cpu`,
+`memory`, `rosetta` and `docker` to the VM. `disk` can only grow. `arch`,
+`vmType` and `mountType` are fixed once the VM exists. To change one of those,
+or to recover from a VM that is broken or was first started without the
+template, delete it and start again:
+
+```sh
+colima delete
+colima start --save-config=false
+```
+
+That keeps images and volumes; `colima delete --data` removes them too. A new
+`runtime` needs `--data`, because the kept disk belongs to the old one and the
+start stops with an error.
+
+Without `docker-buildx`, `docker build` refuses options such as `--progress`.
+docker looks for plugins in `~/.docker/cli-plugins`, so chezmoi writes a link to
+the formula's binary there. The formula suggests a line in
+`~/.docker/config.json` instead, but `docker login` rewrites that file. Docker
+Desktop keeps a link of the same name. The first apply replaces it without a
+question. When Docker Desktop has put its own back, the next apply stops at
+"docker-buildx has changed since chezmoi last wrote it"; answer "overwrite", or
+run `chezmoi apply --force ~/.docker/cli-plugins/docker-buildx`.
+
+When a Colima upgrade adds keys to its
+[default file](https://github.com/abiosoft/colima/blob/main/embedded/defaults/colima.yaml),
+add them to the template and to the list in `tests/colima.bats`.
+
 ## Managed Macs
 
 `managed` is answered once at init from `profiles status -type enrollment` and
@@ -569,13 +640,14 @@ stored in `~/.config/chezmoi/chezmoi.toml`. No script re-detects it, so
 correcting a wrong guess means editing `managed = true` or `managed = false`
 there and applying again.
 
-On a managed Mac the apply installs formulae, fonts, Homerow and superwhisper
-and nothing else. Casks and App Store apps are never appended to the Brewfile, so Homebrew
-cannot fight the employer's software distribution. Instead the report at the end lists the
-apps from `.chezmoidata/apps.yaml`, in the groups this machine enabled, whose
-bundle is missing from `/Applications` right now. That list is computed live,
-not remembered from an earlier run. Rows that install no app bundle are left
-out, because a portal of apps cannot hand you a binary like ngrok.
+On a managed Mac the apply installs formulae, fonts, Homerow, superwhisper, the
+Azure CLI and the .NET SDK and nothing else. Casks and App Store apps are never
+appended to the Brewfile, so Homebrew cannot fight the employer's software
+distribution. Instead the report at the end lists the apps from
+`.chezmoidata/apps.yaml`, in the groups this machine enabled, whose bundle is
+missing from `/Applications` right now. That list is computed live, not
+remembered from an earlier run. Rows that install no app bundle are left out,
+because a portal of apps cannot hand you a binary like ngrok.
 
 The Dock stays on screen on a managed Mac and hides itself on every other
 one: script 60 writes `com.apple.dock autohide` from `is_managed`.
@@ -686,11 +758,21 @@ Once, on a Mac that generated its own ssh key (`ssh-key-generated`):
   prints the key. Once it is pasted, stop the reminder with
   `rm ~/.local/state/dotfiles/ssh-key-generated`.
 
-On an unmanaged Mac whose last package run failed (`packages-status`):
+While `dotnet` is installed and its development certificate is not trusted:
+
+- **Trust the .NET development certificate** with
+  `dotnet dev-certs https --trust`, for https on localhost. It creates the
+  certificate when there is none, and macOS asks for your password. The report
+  looks with `--check`, so the item disappears once the certificate is trusted
+  and comes back when it has expired.
+
+On a Mac whose last package run failed (`packages-status`):
 
 - **Finish the package install.** The report says what `brew bundle` exited
-  with and names the entries still missing, then `chezmoi apply` again. A
-  signed-out App Store is the usual cause: sign in there and re-run.
+  with and names the entries still missing. Run `chezmoi apply` again in a
+  terminal, where the .NET SDK's installer can ask for the admin password. On
+  an unmanaged Mac a signed-out App Store is the usual cause when an App Store
+  app is missing: sign in there first.
 
 On a managed Mac:
 
@@ -703,9 +785,9 @@ Every apply, while Homebrew is installed:
   want the latest versions. The packages script runs `brew bundle` only when
   the Brewfile changed or its last run failed, and `brew bundle` then upgrades
   every outdated entry along with installing the missing ones; on a settled
-  Mac the apply upgrades nothing. App Store entries go through `mas`, which
-  needs sudo, so those updates ask for the admin password and fail in an
-  apply without a terminal.
+  Mac the apply upgrades nothing. `mas`, which installs the App Store entries,
+  and the .NET SDK's installer need sudo, so those updates ask for the admin
+  password and fail in an apply without a terminal.
 
 The apply asks for your admin password more than once by design: the sudo
 ticket expires during the long steps, and the display module reads preferences
@@ -721,16 +803,18 @@ off. After that it does not prompt.
 .chezmoidata/handlers.yaml the default app per file type, see File handlers
 .chezmoidata/superwhisper.yaml superwhisper's word list and its model, see superwhisper
 .chezmoiremove             home-directory files a past commit wrote and later dropped
-.chezmoitemplates/Brewfile formulae, taps, fonts, Homerow, superwhisper and Maccy
+.chezmoitemplates/Brewfile formulae, taps, fonts and the casks that are not in apps.yaml
 .chezmoitemplates/facts.sh shared script preamble: environment, predicates, markers
 .chezmoiscripts/           everything the apply runs, see below
 .downloads-view/           the Python module that writes the Downloads .DS_Store record
 .iterm2/                   iTerm2's preferences folder, loaded and saved in place
 .karabiner/                karabiner.ts source for the keyboard rules
+dot_colima/                the settings of Colima's VM, see Container runtime
 dot_config/private_fish/   fish; `private_` means mode 0700
 dot_config/lazygit/        lazygit's config; its state and PR cache next to it are never managed
 dot_hammerspoon/           init.lua, windows.lua, status-message.lua
 dot_local/                 the `code` symlink and the folders the `hs` installer needs
+private_dot_docker/        the link that gives docker its buildx plugin, see Container runtime
 private_Library/           the launch agents that start Homerow, Maccy and superwhisper at login
 dot_*                      the rest of the home directory, `dot_` standing in for the leading dot
 docs/PRDs/                 the PRD and the research behind all of this
@@ -779,8 +863,8 @@ its own temporary tree, so the files run side by side without touching each
 other.
 
 Nothing there touches the machine it runs on: `HOME` and the XDG variables
-point into a temporary tree, and brew, dockutil, asdf, fish and Finder are
-stubs. The same four run on every commit through lefthook, and CI runs them on
+point into a temporary tree, and brew, dockutil, asdf, fish, dotnet and Finder
+are stubs. The same four run on every commit through lefthook, and CI runs them on
 a macOS runner plus a dry-run apply. The pre-commit hook is not something a
 clone carries: it lives in the checkout's `.git`, and chezmoi's built-in git
 creates no hooks folder at all. Script 11 installs it on every apply where it

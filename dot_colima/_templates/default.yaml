@@ -1,0 +1,74 @@
+# The settings of Colima's VM, read by every `colima start --save-config=false`.
+# See "Container runtime" in this repo's README before starting it by hand.
+#
+# Every key of the default file of Colima 0.10.3 is here, because Colima reads
+# most missing keys as empty, zero or false instead of as its default:
+# https://github.com/abiosoft/colima/blob/v0.10.3/embedded/defaults/colima.yaml
+# A key without a comment has the value of that file.
+
+# Room for several database servers side by side. Colima's 2 CPUs and 2 GiB are
+# too little for one.
+cpu: 8
+memory: 20
+
+disk: 100
+arch: host
+runtime: docker
+modelRunner: docker
+hostname: null
+
+kubernetes:
+  enabled: false
+  version: v1.35.0+k3s1
+  k3sArgs: [--disable=traefik]
+  port: 0
+
+autoActivate: true
+
+network:
+  address: false
+  mode: shared
+  interface: en0
+  preferredRoute: false
+  dns: []
+  dnsHosts:
+    host.docker.internal: host.lima.internal
+  hostAddresses: false
+  gatewayAddress: 192.168.5.2
+
+forwardAgent: false
+
+# Without `features` Colima turns the containerd image store on, and with it
+# the pull of a large image can break off half-way. Naming one feature replaces
+# Colima's whole set, so buildkit is listed too.
+docker:
+  features:
+    buildkit: true
+    containerd-snapshotter: false
+
+# amd64 images run through Rosetta instead of the much slower QEMU emulation.
+# Rosetta and virtiofs, the fastest mount, both need Apple's vz.
+vmType: vz
+rosetta: true
+mountType: virtiofs
+
+portForwarder: ssh
+binfmt: true
+nestedVirtualization: false
+mountInotify: false
+cpuType: host
+provision: []
+
+# With true Colima adds an Include line to ~/.ssh/config. chezmoi manages that
+# file, and the next apply would stop there.
+sshConfig: false
+sshPort: 0
+
+# The empty list mounts the home directory, writable. Without the key nothing
+# is mounted.
+mounts: []
+
+diskImage: ""
+forceDiskImage: false
+rootDisk: 20
+env: {}

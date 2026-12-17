@@ -19,7 +19,7 @@ hand_installed() {
   [ -n "$2" ] && app_present "$2" && [ ! -d "$CASKROOM/$1" ]
 }
 
-# Maccy is the one Brewfile cask that may already be there without Homebrew
+# Maccy is the one Brewfile cask whose app may be there without Homebrew
 # (the App Store, a download), so the same rule drops its line from the
 # rendered Brewfile. A managed Mac's Brewfile has no such line.
 if grep -qxF 'cask "maccy"' "$BREWFILE" && hand_installed maccy Maccy.app; then
